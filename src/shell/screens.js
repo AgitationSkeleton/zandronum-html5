@@ -193,7 +193,7 @@ export function screens(app) {
   S.mod = (base) => {
     const m = release(base);
     // (its own config over the main one: Brutal Doom's binds and settings, profiles.js)
-    const prof = { ...(m.profile ? { profile: { name: base.id, ...m.profile } } : {}), ...(m.classes ? { classes: m.classes } : {}), ...(m.noExtras ? { noExtras: m.noExtras } : {}) };
+    const prof = { mod: base.id, ...(m.profile ? { profile: { name: base.id, ...m.profile } } : {}), ...(m.classes ? { classes: m.classes } : {}), ...(m.noExtras ? { noExtras: m.noExtras } : {}) };
     // (an extra switched on can rule others out: PSX Doom Maps and the Doom Metal music)
     const ruledOut = (x) => (m.extras || []).some((y) => y !== x && settings.modExtras[y.id] && (y.disables || []).includes(x.id));
     const extrasOn = () => (m.extras || []).filter((x) => settings.modExtras[x.id] && !ruledOut(x));
@@ -218,7 +218,7 @@ export function screens(app) {
         return iwadGames().filter((g) => fits(g) && (!lv || lv.games.includes(g.game || g.id)))
           .map((g) => (lv ? { ...g, skirmish: false, episodes: lv.episodes.map(([title, map]) => ({ title, map })) } : g));
       };
-      if (bases().length === 1 && m.play === 'title' && !m.extras) return app.startGame(bases()[0], { files, title: true, bareIwad: !!m.bareIwad, keepIwad: m.keepIwad });
+      if (bases().length === 1 && m.play === 'title' && !m.extras) return app.startGame(bases()[0], { files, title: true, bareIwad: !!m.bareIwad, keepIwad: m.keepIwad, ...prof });
       return app.menu.push({
         title: m.title,
         items: () => [

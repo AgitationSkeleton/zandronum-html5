@@ -209,7 +209,17 @@ def main():
         adds = [l for l in log if 'adding' in l]
         check('Brutal Doom on the shareware: Freedoom: Phase 1 as the IWAD, the shareware and Brutal Doom on top, E1M1 Hangar; no second download',
               asked.count('brutalv21.pk3') == 1 and any('freedoom1.wad' in l for l in adds) and any('doom1.wad' in l and 'freedoom' not in l for l in adds) and any('E1M1 - Hangar' in l for l in log), (adds, [l for l in log if l.startswith('E1')]))
+        li = page.evaluate('__shell.lastIwad')
+        check('Brutal Doom on the shareware: no Freedoom jump sound in the Freedoom: Phase 1 under it', li and not li['jump'], li)
         quit_()
+
+        # without the Doom 1 look too: a mod over plain Freedoom has no Freedoom jump sound
+        page.evaluate("async () => { const S = await import('/src/shell/settings.js'); S.update({ doom1Overlay: false }); }")
+        r = page.evaluate(RUN, [['Brutal Doom', 'Freedoom: Phase 2', 'Normal (Rifle Start)', 2], 8000])
+        li = page.evaluate('__shell.lastIwad')
+        check('Brutal Doom over plain Freedoom: Phase 2: no Freedoom jump sound', li and li['name'] == 'freedoom2.wad' and not li['jump'], (li, r.get('error')))
+        quit_()
+        page.evaluate("async () => { const S = await import('/src/shell/settings.js'); S.update({ doom1Overlay: true }); }")
 
         r = page.evaluate(RUN, [['PSX Doom TC', 'Download'], 8000])
         log = r.get('log') or []

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.1
+
+### Fixes
+- Brutal Doom, Doom 4 Vanilla and the other Recommended mods no longer play Freedoom's jump and "oof" sounds. Doom's own IWADs have none, and neither do these mods.
+
 ## v1.0.0
 
 The first public release. Play in the browser at https://zandronum.viosarcade.xyz, or install one of the apps below.

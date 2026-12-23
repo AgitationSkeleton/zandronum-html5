@@ -373,6 +373,12 @@ function overlayIwad(g) {
   return overlays.get(g.file);
 }
 
+function withoutFreedoomSounds(iwad) {
+  const w = new Wad(iwad.bytes, iwad.name);
+  if (!w.lumps.some((l) => FREEDOOM_ONLY_SOUNDS.has(l.name))) return iwad;
+  return { name: iwad.name, bytes: writeWad('IWAD', w.lumps.filter((l) => !FREEDOOM_ONLY_SOUNDS.has(l.name)).map((l) => [l.name, iwad.bytes.subarray(l.pos, l.pos + l.size)])) };
+}
+
 const KEYBOARD_LOCK = !!navigator.keyboard?.lock;
 
 // A Freedoom IWAD without its DEHACKED, whose texts would rename the levels of what goes on top: the
@@ -439,10 +445,14 @@ app.startGame = async (g, opts = {}) => {
     // and the shareware goes on top of it (its levels, art and sounds win)
     const overShareware = g.id === 'doom1' && opts.files?.length;
     const base = overShareware ? iwadById('freedoom1') : g;
-    const iwad = opts.iwad ? await fileFor(opts.iwad)
+    let iwad = opts.iwad ? await fileFor(opts.iwad)
       : overShareware ? await noDehacked('freedoom1.wad')
         : opts.bareIwad && !g.sha1 ? await noDehacked(g.file, settings.doom1Overlay && OVERLAY_GAMES.includes(g.id) ? 'doom1' : null)
         : settings.doom1Overlay && OVERLAY_GAMES.includes(g.id) ? await overlayIwad(g) : await fileFor(base);
+    // a Recommended mod (Brutal Doom, D4V...) over Freedoom: without Freedoom's own jump and "oof"
+    // (DSJUMP, DSOUCH), which Doom's IWADs lack and those mods don't bring (single player only: online,
+    // the IWAD stays as it is)
+    if (opts.mod && !opts.iwad && !g.sha1 && (overShareware || OVERLAY_GAMES.includes(g.id))) iwad = withoutFreedoomSounds(iwad);
     const files = await Promise.all([...(overShareware ? [{ file: 'doom1.wad' }] : []), ...(opts.files || [])]
       .map((e) => (e.sha1 ? fileFor({ sha1: e.sha1, name: e.name }) : fileFor(e))));   // (e.engine: Zandronum's own)
     const metal = limewarMetal(files);
