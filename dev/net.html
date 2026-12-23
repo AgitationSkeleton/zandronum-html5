@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zandronum HTML5 online test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #host { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<script type="module">
+// Online harness (tools/verify/net.py): joins a server through the relay with src/net/online.js.
+//   ?server=127.0.0.1:10700&relay=ws://127.0.0.1:8892&iwad=freedoom2.wad&file=x.wad&name=A&password=p
+// WAD names starting with / are paths on the test server, others come from /wads/.
+import { connect, listServers } from '../src/net/online.js';
+
+const q = new URLSearchParams(location.search);
+const fetchWad = async (name) => {
+  const r = await fetch(name.startsWith('/') ? name : '/wads/' + name);
+  if (!r.ok) throw new Error(name + ': ' + r.status);
+  return { name: name.split('/').pop(), bytes: new Uint8Array(await r.arrayBuffer()) };
+};
+window.__net = [];
+window.__engineLog = [];
+window.__frames = 0;
+try {
+  const relayUrl = q.get('relay');
+  window.__servers = await listServers({ relayUrl }).catch((e) => ({ error: String(e) }));
+  const [iwad, ...files] = await Promise.all([q.get('iwad') || 'freedoom2.wad', ...q.getAll('file')].map(fetchWad));
+  window.__session = await connect({
+    host: document.getElementById('host'),
+    server: { addr: q.get('server') },
+    iwad, files, relayUrl,
+    password: q.get('password') || '', name: q.get('name') || '',
+    engineOptions: { persist: false, build: q.get('build') || undefined, onLog: (t) => window.__engineLog.push(t), onFrame: () => { window.__frames++; } },
+    onEvent: (e) => window.__net.push(e),
+  });
+  window.__engine = window.__session.engine;
+  window.__started = true;
+} catch (e) {
+  window.__startError = String(e && e.stack || e);
+  window.__started = true;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=overlays-content">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Zandronum in your browser: Doom, Freedoom and FreeDM, single player and online.">
+<title>Zandronum HTML5</title>
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zandronum">
+<link rel="stylesheet" href="src/shell/style.css">
+<style>#game { background: #000 center / contain no-repeat; image-rendering: pixelated; }</style>
+</head>
+<body data-state="title" class="menu-open">
+<div id="game" aria-label="Game"></div>
+<div id="dither"></div>
+<main id="menu" aria-label="Menu"></main>
+<noscript>Zandronum HTML5 needs JavaScript and WebAssembly.</noscript>
+<script type="module" src="src/shell/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "appId": "xyz.viosarcade.zandronum",
+  "appName": "Zandronum",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#000000"
+  }
+}

@@ -1,0 +1,566 @@
+{
+  "about": "The Recommended mods: never stored in this repository or on our server. The server passes each file through from its host (server/src/index.js, allow-listed by name); the page keeps it in the browser. 'size' and 'md5' are the file as servers expect it (Zandronum servers compare MD5s). 'play': 'modifier' offers the IWADs (the game's own episodes and skills), 'title' starts at the mod's own title menu; 'iwad' a file of the mod's own used as the IWAD; 'bases' the IWAD families it runs on; 'profile' its own config over the main one (src/engine/profiles.js: 'claim' the keys its KEYCONF defaultbinds, 'own' its CVARINFO cvars); 'versions' a choice of releases (the first the default), each with its own files and profile; 'classes' its player classes ([actor, the name its menu shows], KEYCONF addplayerclass order), asked before the game as Zandronum's New Game menu does; 'engineFiles' Zandronum's own files it needs loaded first (D4V: skulltag_actors.pk3, as its servers load it); 'noExtras' the deathmatch and LIMEWAR extras it rules out (Brutal Doom and D4V: the skins and LIMEWAR's Extras, which clash with their sprites); 'extras' optional add-ons (an extra's 'games' limits the games offered while it is on, 'episodes' [title, first map] replace the game's, 'disables' other extras it cannot go with) played with it (a switch, downloaded when first used); 'bareIwad': Freedoom without its DEHACKED under it (its texts would rename the mod's levels); 'keepIwad' sprites of a Freedoom IWAD's that win over the mod's (the PSX TC's and LIMEWAR Extras' three super shotgun frames clash with Freedoom's others; on the player's own Doom II they stay); 'games' the only games it is offered on (catalog ids or a player's own IWAD's game; with one, no choice). 'limewar': LIMEWAR's own optional add-ons (the page ships LIMEWAR and its extras: 'bundled'); 'deathmatch': optional add-ons for the deathmatch games (LIMEWAR, FreeDM). 'touch' the mod's own touch buttons (src/input/modtouch.js: [{ action, label, short (on the button), on }], 'on' shown without setup; its other KEYCONF actions are offered too, hidden; D4V adds no actions of its own).",
+  "mods": [
+    {
+      "id": "brutal",
+      "title": "Brutal Doom",
+      "author": "Sgt. Mark IV",
+      "version": "v21 or v20b",
+      "play": "modifier",
+      "bases": [
+        "ExMy",
+        "MAPxx"
+      ],
+      "notes": "Gorier, faster Doom. Plays over any game.",
+      "extras": [
+        {
+          "id": "doommetal",
+          "title": "Doom Metal music",
+          "author": "the Doom Metal soundtrack's authors",
+          "files": [
+            {
+              "name": "doommetalmodified.wad",
+              "size": 153865618,
+              "source": "tspg"
+            }
+          ],
+          "notes": "Metal versions of the Doom, Doom II and Final Doom music."
+        },
+        {
+          "id": "psxmaps",
+          "title": "PSX Doom Maps",
+          "author": "the PSX Doom TC team (Consolation Prize)",
+          "version": "1.2 (fixed)",
+          "files": [
+            {
+              "name": "con_psxdoom-1.2-fixed.pk3",
+              "size": 26947020,
+              "md5": "bee36316c5df01cc786b45c7c027b364",
+              "source": "tspg"
+            }
+          ],
+          "notes": "The PlayStation Doom and Final Doom levels.",
+          "games": [
+            "freedoom2",
+            "doom2"
+          ],
+          "disables": [
+            "doommetal"
+          ],
+          "episodes": [
+            [
+              "Ultimate Doom",
+              "MAP01"
+            ],
+            [
+              "Doom II",
+              "MAP31"
+            ],
+            [
+              "Master Levels",
+              "MAP61"
+            ],
+            [
+              "TNT",
+              "MAP74"
+            ],
+            [
+              "Plutonia",
+              "MAP85"
+            ]
+          ]
+        }
+      ],
+      "versions": [
+        {
+          "id": "latest",
+          "title": "Latest",
+          "version": "v21",
+          "files": [
+            {
+              "name": "brutalv21.pk3",
+              "size": 86566833,
+              "md5": "8f857cd9272ac60d7a3a3579ca771ef5",
+              "source": "tspg"
+            }
+          ],
+          "profile": {
+            "claim": [
+              "Q",
+              "R",
+              "F",
+              "G",
+              "H",
+              "V",
+              "N",
+              "J",
+              "K",
+              "X",
+              "O"
+            ],
+            "own": [
+              "bd_bloodamount",
+              "bd_lowgraphicsmode",
+              "bd_morebloodmist",
+              "bd_enablesprint",
+              "zdoombrutalblood",
+              "zdoombrutaljanitor",
+              "isrunningzandronum",
+              "bd_classicmonsters",
+              "bd_disabledecorations",
+              "bd_disablescanner",
+              "bd_disablemapenhancements",
+              "bd_disablenewguns",
+              "bd_disablenewenemies",
+              "bd_disablecrueltybonus",
+              "bd_disablebloodyscreen",
+              "bd_disabledemonspheres",
+              "bd_infinitecasings",
+              "bd_sbartype",
+              "bd_disablewaterripples2",
+              "bd_disablefriendlymarines",
+              "bd_shootablerocketammo",
+              "bd_footstepsounds",
+              "bd_rocketbackblast",
+              "bd_voxeldec"
+            ]
+          },
+          "classes": [
+            [
+              "BDoomer",
+              "Normal (Rifle Start)"
+            ],
+            [
+              "Doomer2",
+              "Normal (Pistol Start)"
+            ],
+            [
+              "Purist",
+              "Purist (Oldschool mode)"
+            ],
+            [
+              "TacticalDoomer",
+              "Tactical (Sprints, Recoil)"
+            ]
+          ],
+          "touch": [
+            {
+              "action": "kickem",
+              "label": "Kick",
+              "on": true
+            },
+            {
+              "action": "reload",
+              "label": "Reload",
+              "on": true
+            },
+            {
+              "action": "grenadetoss",
+              "label": "Grenade",
+              "on": true,
+              "short": "GRENADE"
+            },
+            {
+              "action": "dual",
+              "label": "Dual wield",
+              "on": false,
+              "short": "DUAL"
+            },
+            {
+              "action": "flashlightswitch",
+              "label": "Flashlight",
+              "on": false,
+              "short": "LIGHT"
+            },
+            {
+              "action": "unreloader",
+              "label": "Unload",
+              "on": false
+            },
+            {
+              "action": "quickpistol",
+              "label": "Pistol",
+              "on": false,
+              "short": "PISTOL"
+            },
+            {
+              "action": "selectammodrop",
+              "label": "Ammo drop",
+              "on": false,
+              "short": "AMMO DROP"
+            },
+            {
+              "action": "brutaltaunt",
+              "label": "Offend",
+              "on": false
+            },
+            {
+              "action": "roleft",
+              "label": "Roll left",
+              "on": false
+            },
+            {
+              "action": "roright",
+              "label": "Roll right",
+              "on": false
+            }
+          ]
+        },
+        {
+          "id": "v20b",
+          "title": "Brutal v20b",
+          "version": "v20b",
+          "files": [
+            {
+              "name": "brutalv20b_r.pk3",
+              "size": 37046276,
+              "md5": "abf2c99211a23476cfd3676b6f33d959",
+              "source": "tspg"
+            }
+          ],
+          "profile": {
+            "claim": [
+              "Q",
+              "R",
+              "G",
+              "H",
+              "V",
+              "X",
+              "J",
+              "K",
+              "Z",
+              "C"
+            ],
+            "own": [
+              "bd_bloodamount",
+              "bd_classicmonsters",
+              "bd_disablebloodyscreen",
+              "bd_disablecrueltybonus",
+              "bd_disabledecorations",
+              "bd_disabledemonspheres",
+              "bd_disablefriendlymarines",
+              "bd_disablemapenhancements",
+              "bd_disablenewenemies",
+              "bd_disablenewguns",
+              "bd_disablescanner",
+              "bd_disablewaterripples2",
+              "bd_enablesprint",
+              "bd_footstepsounds",
+              "bd_infinitecasings",
+              "bd_isnazilevel",
+              "bd_lowgraphicsmode",
+              "bd_morebloodmist",
+              "bd_nobulletpenetration",
+              "bd_rocketbackblast",
+              "bd_sbartype",
+              "bd_shootablerocketammo",
+              "bd_shotgunstrap",
+              "bd_voxeldec",
+              "isrunningzandronum",
+              "zdoombd_shotgunstrap",
+              "zdoombrutalblood",
+              "zdoombrutaljanitor"
+            ]
+          },
+          "classes": [
+            [
+              "Doomer",
+              "Modern"
+            ],
+            [
+              "Purist",
+              "Classic"
+            ]
+          ],
+          "touch": [
+            {
+              "action": "kickem",
+              "label": "Kick",
+              "on": true
+            },
+            {
+              "action": "reloader",
+              "label": "Reload",
+              "on": true
+            },
+            {
+              "action": "grenadetoss",
+              "label": "Grenade",
+              "on": true,
+              "short": "GRENADE"
+            },
+            {
+              "action": "unreloader",
+              "label": "Unload",
+              "on": false
+            },
+            {
+              "action": "brutaltaunt",
+              "label": "Offend",
+              "on": false
+            },
+            {
+              "action": "roleft",
+              "label": "Roll left",
+              "on": false
+            },
+            {
+              "action": "roright",
+              "label": "Roll right",
+              "on": false
+            }
+          ]
+        }
+      ],
+      "noExtras": [
+        "skins",
+        "limewarextras"
+      ]
+    },
+    {
+      "id": "d4v",
+      "title": "Doom 4 Vanilla",
+      "author": "Noiser (Phobos867)",
+      "version": "v3.2.1",
+      "play": "modifier",
+      "bases": [
+        "ExMy",
+        "MAPxx"
+      ],
+      "profile": {
+        "claim": [],
+        "own": [
+          "pstoggle",
+          "putoggle",
+          "catoggle",
+          "rotoggle",
+          "chtoggle",
+          "sstoggle",
+          "sgtoggle",
+          "swtoggle"
+        ]
+      },
+      "files": [
+        {
+          "name": "d4v_v3.2.1.wad",
+          "size": 28137430,
+          "md5": "c41e5a9ab7689da8ae613b08a9d4ab59",
+          "source": "tspg"
+        }
+      ],
+      "notes": "Doom 2016's weapons, monsters and glory kills. Plays over any game.",
+      "extras": [
+        {
+          "id": "psxmaps",
+          "title": "PSX Doom Maps",
+          "author": "the PSX Doom TC team (Consolation Prize)",
+          "version": "1.2 (fixed)",
+          "files": [
+            {
+              "name": "con_psxdoom-1.2-fixed.pk3",
+              "size": 26947020,
+              "md5": "bee36316c5df01cc786b45c7c027b364",
+              "source": "tspg"
+            }
+          ],
+          "notes": "The PlayStation Doom and Final Doom levels.",
+          "games": [
+            "freedoom2",
+            "doom2"
+          ],
+          "disables": [
+            "doommetal"
+          ],
+          "episodes": [
+            [
+              "Ultimate Doom",
+              "MAP01"
+            ],
+            [
+              "Doom II",
+              "MAP31"
+            ],
+            [
+              "Master Levels",
+              "MAP61"
+            ],
+            [
+              "TNT",
+              "MAP74"
+            ],
+            [
+              "Plutonia",
+              "MAP85"
+            ]
+          ]
+        }
+      ],
+      "engineFiles": [
+        "skulltag_actors.pk3"
+      ],
+      "noExtras": [
+        "skins",
+        "limewarextras"
+      ]
+    },
+    {
+      "id": "psxtc",
+      "title": "PSX Doom TC",
+      "author": "the PSX Doom TC team",
+      "version": "v2.0 (Zandronum)",
+      "play": "title",
+      "bases": [
+        "MAPxx"
+      ],
+      "games": [
+        "freedoom2",
+        "doom2"
+      ],
+      "bareIwad": true,
+      "keepIwad": [
+        "SHT2A0",
+        "SHT2I0",
+        "SHT2J0"
+      ],
+      "files": [
+        {
+          "name": "psxdoomzandro_v2.0.pk3",
+          "size": 10048260,
+          "md5": "f070c01b6d5ab181e2757068280786e4",
+          "source": "tspg"
+        },
+        {
+          "name": "psxtcmus_v2.pk3",
+          "size": 80247866,
+          "md5": "37e6e140ae542aab0d2d31f56856b856",
+          "source": "tspg"
+        }
+      ],
+      "notes": "PlayStation Doom and Final Doom, with their lighting and music."
+    },
+    {
+      "id": "mm8bdm",
+      "title": "Mega Man 8-Bit Deathmatch",
+      "author": "the MM8BDM team",
+      "version": "v6c",
+      "play": "title",
+      "iwad": "megagame.wad",
+      "noMods": true,
+      "files": [
+        {
+          "name": "megagame.wad",
+          "size": 139550,
+          "md5": "4f222dceb5fdc07f4cb1f101b2f72c53",
+          "source": "tspg"
+        },
+        {
+          "name": "mm8bdm-v6c.pk3",
+          "size": 189917384,
+          "md5": "54fed3728298e1abcc26bafd1aec745c",
+          "source": "tspg"
+        }
+      ],
+      "notes": "Mega Man deathmatch with bots.",
+      "touch": [
+        {
+          "action": "+weapwheel",
+          "label": "Weapon wheel",
+          "on": true,
+          "short": "WEAPONS"
+        },
+        {
+          "action": "+invwheel",
+          "label": "Item wheel",
+          "on": true,
+          "short": "ITEMS"
+        },
+        {
+          "action": "invuse",
+          "label": "Use item",
+          "on": false,
+          "short": "USE ITEM"
+        },
+        {
+          "action": "weapswap",
+          "label": "Last weapon",
+          "on": false,
+          "short": "LAST GUN"
+        },
+        {
+          "action": "invnext",
+          "label": "Next item",
+          "on": false,
+          "short": "NEXT ITEM"
+        },
+        {
+          "action": "mapcard",
+          "label": "Map card",
+          "on": false,
+          "short": "MAP CARD"
+        },
+        {
+          "action": "taunt",
+          "label": "Taunt",
+          "on": false
+        }
+      ]
+    }
+  ],
+  "limewar": {
+    "extras": [
+      {
+        "id": "limewarextras",
+        "title": "Extras",
+        "author": "Vio",
+        "version": "v2",
+        "bundled": true,
+        "files": [
+          {
+            "name": "limewar_extras_v2.pk3",
+            "size": 280483,
+            "md5": "09ddbaf77da1f4dd54e74dd93d2ee97a",
+            "bundled": true
+          }
+        ],
+        "notes": "LIMEWAR's extra sounds, weapon sprites and sky. Built in.",
+        "keepIwad": [
+          "SHT2A0",
+          "SHT2I0",
+          "SHT2J0"
+        ]
+      }
+    ]
+  },
+  "deathmatch": {
+    "extras": [
+      {
+        "id": "skins",
+        "title": "Skins",
+        "author": "various (150skins.wad)",
+        "files": [
+          {
+            "name": "150skins.wad",
+            "size": 13187311,
+            "md5": "434a899c7944049ff0a7582a4fe4e350",
+            "source": "tspg"
+          }
+        ],
+        "notes": "150 player skins."
+      },
+      {
+        "id": "q3announcer",
+        "title": "Quake 3 announcer",
+        "author": "the Quake III Arena announcer pack",
+        "files": [
+          {
+            "name": "quake3announcer2.0.pk3",
+            "size": 2445272,
+            "md5": "2c73699b0a6cce2d1e06ed51a43d5b40",
+            "source": "tspg"
+          }
+        ],
+        "notes": "Quake III Arena's announcer for frags and lead changes."
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zandronum HTML5 engine test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #host { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<script type="module">
+// Bare engine harness (tools/verify/*.py): ?iwad=freedoom2.wad&file=x.wad&args=+map,MAP01
+// WADs come from /wads/ (the test server maps it to a folder outside the repo).
+import { Engine } from '../src/engine/engine.js';
+
+const q = new URLSearchParams(location.search);
+const iwad = q.get('iwad') || 'freedoom2.wad';
+const files = q.getAll('file');
+const args = (q.get('args') || '').split(',').filter(Boolean);
+window.__engineLog = [];
+// (a name starting with / is a path on the test server, e.g. /work/mods-cache/x.pk3)
+const fetchWad = async (name) => {
+  const r = await fetch(name.startsWith('/') ? name : '/wads/' + name);
+  if (!r.ok) throw new Error(name + ': ' + r.status);
+  return { name: name.split('/').pop(), bytes: new Uint8Array(await r.arrayBuffer()) };
+};
+try {
+  const [iw, ...fs] = await Promise.all([iwad, ...files].map(fetchWad));
+  window.__engine = await Engine.start({
+    host: document.getElementById('host'),
+    iwad: iw, files: fs, args,
+    persist: q.get('persist') !== '0',
+    env: Object.fromEntries(q.getAll('env').map((e) => e.split('='))),
+    build: q.get('build') || undefined,
+    onLog: (t) => { window.__engineLog.push(t); },
+    onExit: (code, msg) => { window.__engineExit = { code, msg }; window.__engineLog.push('ENGINE EXIT ' + code + ' ' + msg); },
+  });
+  window.__started = true;
+} catch (e) {
+  window.__startError = String(e && e.stack || e);
+  window.__started = true;
+  throw e;
+}
+</script>
+</body>
+</html>

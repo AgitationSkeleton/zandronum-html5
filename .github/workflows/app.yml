@@ -1,0 +1,196 @@
+# Zandronum HTML5's apps (ShareDoom's workflow), released on GitHub when a version tag is pushed (v1.2.3):
+# the desktop app (client/: Windows installer + zip, macOS dmg + zip, Linux
+# AppImage + deb), where installed apps look for updates, and the Android APK
+# (mobile/) in the same release. The engine is compiled here (dist/ is not
+# committed, tools/build_engine.sh), once, and every app carries that same build/site.
+# Never any Recommended mod: the apps fetch them through the server, as the site does.
+#
+# Updates: electron-builder --publish uploads, beside the installers, the
+# metadata electron-updater reads (latest.yml, latest-mac.yml,
+# latest-linux.yml with every file's SHA-512, and the .blockmap files); the
+# publish job checks they are all there before the release goes public.
+# Signing (all optional; client/README.md): secrets WIN_CSC_LINK,
+# WIN_CSC_KEY_PASSWORD + variable ZANDRONUM_WIN_PUBLISHER (Windows; then
+# installed apps accept only updates signed by that publisher), CSC_LINK,
+# CSC_KEY_PASSWORD (+ APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
+# to notarize) for macOS.
+#
+# Only tags start it for now (not every push): the public repo and its
+# releases go live only after the owner's OK.
+name: App
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+# one release at a time, in order
+concurrency:
+  group: app-release
+  cancel-in-progress: false
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # history and tags: the notes list what changed since the last release
+      - name: The version
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: The release notes
+        # What's new: release-notes.md when it changed since the last release
+        # (written by hand for a release worth saying more about), else a line
+        # per change since then; then how to install.
+        run: |
+          prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
+          {
+            echo "## What's new"
+            echo
+            if [ -f release-notes.md ] && { [ -z "$prev" ] || ! git diff --quiet "$prev" HEAD -- release-notes.md; }; then
+              cat release-notes.md
+            else
+              git log --no-merges --format='- %s' ${prev:+$prev..}HEAD | grep -v -i -E '^- merge' | head -40
+            fi
+            echo
+            echo "## Installing"
+            echo
+            echo "The same game as the website (https://zandronum.viosarcade.xyz) at this version: Doom Shareware, Freedoom, FreeDM and LIMEWAR single player offline, and online play. Download the one for your device below."
+            echo
+            echo "- **Windows:** the .exe installs it and keeps it up to date (the .zip runs without installing). Windows may warn that it does not know the publisher: More info, Run anyway."
+            echo "- **macOS:** the .dmg. The first time, right-click the app and choose Open."
+            echo "- **Linux:** the .AppImage: make it executable and run it."
+            echo "- **Android:** open the .apk on the phone to install it, letting your browser install apps if asked. The app says when a new version is out."
+            echo "- **iPhone and iPad:** install the website from Safari: Share, Add to Home Screen."
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+      - name: A draft release for the builds
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" --target "$GITHUB_SHA" --draft --title "Zandronum HTML5 v${{ steps.version.outputs.version }}" --notes-file "$RUNNER_TEMP/notes.md" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-site
+        env:
+          ZANDRONUM_HTML5_VERSION: ${{ github.ref_name }}     # src/version.js in the built site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: build/site/
+          include-hidden-files: true
+          retention-days: 3
+  desktop:
+    needs: [draft, site]
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS on Intel: the arm64 runners (macos-latest) can wait hours for capacity and then be
+        # cancelled unstarted; the Mac app is universal either way (both Electron builds merged)
+        os: [windows-latest, macos-15-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: build/site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: client
+      - run: npm version "${{ needs.draft.outputs.version }}" --no-git-tag-version --allow-same-version
+        working-directory: client
+      - run: npm test
+        working-directory: client
+      # electron-builder.js: GitHub provider; icons from build/site/icons. bash on every OS, and a
+      # signing variable that comes through empty is unset (an empty CSC_LINK reads as a path):
+      # with no certificates the builds are unsigned.
+      - name: Build and upload
+        shell: bash
+        working-directory: client
+        run: |
+          for v in WIN_CSC_LINK WIN_CSC_KEY_PASSWORD ZANDRONUM_WIN_PUBLISHER CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          # (npx exited silently on the Windows runner: run the CLI with node, the platform named)
+          case "$RUNNER_OS" in Windows) p=--win ;; macOS) p=--mac ;; *) p=--linux ;; esac
+          node "$(node -p "require.resolve('electron-builder/cli.js')")" "$p" --publish always
+          ls -l dist
+          ls dist | grep -E -q '^Zandronum-HTML5-.*\.(exe|dmg|AppImage)$' || { echo "::error::no installer was built"; exit 1; }
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          ZANDRONUM_WIN_PUBLISHER: ${{ vars.ZANDRONUM_WIN_PUBLISHER }}
+          CSC_LINK: ${{ startsWith(matrix.os, 'macos') && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ startsWith(matrix.os, 'macos') && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+  # The Android app, signed with the release key (the ZANDRONUM_* secrets;
+  # mobile/README.md): its version the release's, its version code this run's number.
+  android:
+    needs: [draft, site]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: build/site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run sync
+        working-directory: mobile
+      - name: The release key
+        run: |
+          if [ -z "$ZANDRONUM_KEYSTORE_BASE64" ]; then echo "::error::the ZANDRONUM_KEYSTORE_BASE64 secret is not set (mobile/README.md)"; exit 1; fi
+          echo "$ZANDRONUM_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+        env:
+          ZANDRONUM_KEYSTORE_BASE64: ${{ secrets.ZANDRONUM_KEYSTORE_BASE64 }}
+      - name: The APK
+        working-directory: mobile/android
+        run: chmod +x gradlew && ./gradlew assembleRelease "-PversionCode=${{ github.run_number }}" "-PversionName=${{ needs.draft.outputs.version }}" --no-daemon
+        env:
+          ZANDRONUM_KEYSTORE: ${{ runner.temp }}/release.jks
+          ZANDRONUM_KEYSTORE_PASSWORD: ${{ secrets.ZANDRONUM_KEYSTORE_PASSWORD }}
+          ZANDRONUM_KEY_ALIAS: ${{ secrets.ZANDRONUM_KEY_ALIAS }}
+          ZANDRONUM_KEY_PASSWORD: ${{ secrets.ZANDRONUM_KEY_PASSWORD }}
+      - name: Into the release
+        run: |
+          f="Zandronum-HTML5-${{ needs.draft.outputs.version }}-android.apk"
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "$f"
+          gh release upload "v${{ needs.draft.outputs.version }}" "$f" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+  publish:
+    needs: [draft, desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The update metadata is there
+        # electron-updater (desktop) reads latest*.yml; the Android app looks for the .apk
+        run: |
+          assets="$(gh release view "v${{ needs.draft.outputs.version }}" --json assets --jq '.assets[].name')"
+          echo "$assets"
+          for want in '^latest\.yml$' '^latest-mac\.yml$' '^latest-linux\.yml$' '\.exe$' '\.blockmap$' '-mac-.*\.zip$' '\.AppImage$' '\.deb$' 'android\.apk$'; do
+            echo "$assets" | grep -E -q -- "$want" || { echo "::error::the release has no asset matching $want"; exit 1; }
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: gh release edit "v${{ needs.draft.outputs.version }}" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ github.token }}

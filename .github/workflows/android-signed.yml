@@ -1,0 +1,56 @@
+# A signed release APK built as the App workflow builds it (the ZANDRONUM_* secrets: the release
+# key; mobile/README.md), kept with the run only: nothing is published, no release is made. It
+# checks the APK is signed (apksigner) and is xyz.viosarcade.zandronum (aapt), so it installs beside
+# ShareDoom, never over it. By hand: Actions > Android signed (test) > Run workflow.
+name: Android signed (test)
+on:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run sync
+        working-directory: mobile
+      - name: The release key
+        run: |
+          if [ -z "$ZANDRONUM_KEYSTORE_BASE64" ]; then echo "::error::the ZANDRONUM_KEYSTORE_BASE64 secret is not set (mobile/README.md)"; exit 1; fi
+          echo "$ZANDRONUM_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+        env:
+          ZANDRONUM_KEYSTORE_BASE64: ${{ secrets.ZANDRONUM_KEYSTORE_BASE64 }}
+      - name: The APK
+        working-directory: mobile/android
+        run: chmod +x gradlew && ./gradlew assembleRelease "-PversionCode=${{ github.run_number }}" "-PversionName=0.0.0-test.${{ github.run_number }}" --no-daemon
+        env:
+          ZANDRONUM_KEYSTORE: ${{ runner.temp }}/release.jks
+          ZANDRONUM_KEYSTORE_PASSWORD: ${{ secrets.ZANDRONUM_KEYSTORE_PASSWORD }}
+          ZANDRONUM_KEY_ALIAS: ${{ secrets.ZANDRONUM_KEY_ALIAS }}
+          ZANDRONUM_KEY_PASSWORD: ${{ secrets.ZANDRONUM_KEY_PASSWORD }}
+      - name: Signed, and its own package
+        run: |
+          rm -f "$RUNNER_TEMP/release.jks"
+          apk=mobile/android/app/build/outputs/apk/release/app-release.apk
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          ls -l "$apk"
+          "$bt/apksigner" verify -v --print-certs "$apk" > "$RUNNER_TEMP/sig.txt" 2>&1 || { cat "$RUNNER_TEMP/sig.txt"; echo "::error::apksigner verify failed"; exit 1; }
+          grep -E 'Verified using|Signer #1 certificate (DN|SHA-256)' "$RUNNER_TEMP/sig.txt" || cat "$RUNNER_TEMP/sig.txt"
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt" 2>&1 || { cat "$RUNNER_TEMP/badging.txt"; echo "::error::aapt failed"; exit 1; }
+          pkg="$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/badging.txt")"
+          echo "package: $pkg"
+          [ "$pkg" = "xyz.viosarcade.zandronum" ] || { echo "::error::the package is $pkg"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zandronum-html5-signed-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7

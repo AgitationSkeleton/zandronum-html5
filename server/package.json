@@ -1,0 +1,7 @@
+{
+  "name": "zandronum-html5-server",
+  "private": true,
+  "description": "Zandronum HTML5's server: the Recommended mods passed through for the browser game (a Cloudflare Worker).",
+  "scripts": { "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4" }
+}

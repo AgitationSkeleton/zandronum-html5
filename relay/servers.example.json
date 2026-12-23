@@ -1,0 +1,21 @@
+{
+  "master": "master.zandronum.com:15300",
+  "servers": [
+    {
+      "addr": "play.example.org:10666",
+      "note": "An example server (shown to players as its own name)"
+    },
+    {
+      "addr": "203.0.113.10:10667",
+      "note": "A server on the relay's own LAN: the relay sends to via",
+      "via": "192.0.2.10:10667"
+    },
+    {
+      "addr": "203.0.113.10:10668",
+      "note": "Reachable, but not shown in the page's list",
+      "unlisted": true
+    }
+  ],
+  "masterServers": false,
+  "bannedIps": []
+}

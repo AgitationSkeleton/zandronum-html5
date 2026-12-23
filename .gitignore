@@ -1,0 +1,26 @@
+# unpacked third-party sources for reference
+ext/
+# build output, test scratch, downloads
+build/
+dist/
+work/
+node_modules/
+__pycache__/
+*.log
+# game data never goes in this repo
+*.wad
+*.WAD
+*.pk3
+*.pk7
+*.ipk3
+*.zip
+
+# (the free IWADs the page ships: the shareware and Freedoom may be redistributed)
+!wads/doom1.wad
+!wads/freedoom1.wad
+!wads/freedoom2.wad
+!wads/freedm.wad
+!wads/limewar_zandro_v1.wad
+# the relay's shared secret for real player addresses (relay/README.md)
+relay/realip.secret
+!wads/limewar_extras_v2.pk3

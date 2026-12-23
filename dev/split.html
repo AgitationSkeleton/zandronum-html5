@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zandronum HTML5 local multiplayer test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  .seat { position: absolute; overflow: hidden; }
+</style>
+</head>
+<body>
+<script type="module">
+// Local multiplayer harness (tools/verify/splitp0.py, splitscreen.py): an in-page server and N
+// seats, one engine each, joined by src/net/local.js.
+//   ?iwad=freedoom2.wad&seats=2&map=MAP01&renderer=0&file=x.wad&mode=coop|dm&bots=0
+import { startLocal } from '../src/net/local.js';
+
+const q = new URLSearchParams(location.search);
+const n = Math.max(1, Math.min(4, +q.get('seats') || 2));
+const iwad = q.get('iwad') || 'freedoom2.wad';
+const files = q.getAll('file');
+const fetchWad = async (name) => {
+  const r = await fetch(name.startsWith('/') ? name : '/wads/' + name);
+  if (!r.ok) throw new Error(name + ': ' + r.status);
+  return { name: name.split('/').pop(), bytes: new Uint8Array(await r.arrayBuffer()) };
+};
+// ShareDoom's layouts: 2 top/bottom, 3 one wide on top and two below, 4 quadrants
+const RECTS = {
+  1: [[0, 0, 1, 1]],
+  2: [[0, 0, 1, 0.5], [0, 0.5, 1, 0.5]],
+  3: [[0, 0, 1, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]],
+  4: [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]],
+};
+window.__logs = { server: [] };
+window.__events = [];
+try {
+  const [iw, ...fs] = await Promise.all([iwad, ...files].map(fetchWad));
+  const seats = RECTS[n].map(([x, y, w, h], i) => {
+    const d = document.createElement('div');
+    d.className = 'seat';
+    d.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
+    document.body.append(d);
+    window.__logs[i] = [];
+    return { host: d, name: 'Player' + (i + 1), engine: { config: { vid_renderer: +(q.get('renderer') || 0) } } };
+  });
+  const mode = q.get('mode') === 'dm' ? ['+deathmatch', '1'] : ['+cooperative', '1'];
+  const t0 = performance.now();
+  window.__split = await startLocal({
+    iwad: iw, files: fs, seats,
+    serverArgs: [...mode, '+map', q.get('map') || 'MAP01'],
+    onLog: (who, l) => { const a = window.__logs[who]; a.push(l); if (a.length > 3000) a.shift(); },
+    onEvent: (e) => { window.__events.push({ ...e, t: Math.round(performance.now() - t0) }); if (e.type === 'ready') window.__split?.engines.forEach((_, i) => window.__split.join(i)); },
+  });
+  window.__started = true;
+} catch (e) {
+  window.__startError = String(e && e.stack || e);
+  window.__started = true;
+  throw e;
+}
+</script>
+</body>
+</html>

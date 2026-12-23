@@ -1,0 +1,36 @@
+# The website on GitHub Pages: both engines compiled (tools/build_engine.sh: 3.2.1 and 3.3),
+# build/site/ written (tools/build_site.py) and deployed. Started by hand (Actions, Pages, Run
+# workflow); add `push: branches: [main]` once the site should follow every push.
+#
+# Repository settings: Pages > Source: GitHub Actions, and NO custom domain. The site is served at
+# zandronum.viosarcade.xyz by the Worker (server/src/site.js), which proxies
+# https://agitationskeleton.github.io/zandronum-html5; a custom domain here would make GitHub
+# redirect to zandronum.viosarcade.xyz, i.e. back to the Worker, in a loop.
+name: Pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site/
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,22 @@
+// Zandronum HTML5's server (a Cloudflare Worker): the Recommended mods passed through for the page
+// (zandronumserver.viosarcade.xyz), and the website at zandronum.viosarcade.xyz, proxied from the
+// repository's GitHub Pages site (src/site.js). workers.dev stays on as well. See README.md.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "zandronum-html5-server",
+	"main": "src/index.js",
+	"compatibility_date": "2026-09-01",
+	"vars": {
+		// Pages that may use the server: the site, the Android app (https://localhost), the desktop
+		// app (app://game) and local tests (:* any port).
+		"ALLOWED_ORIGINS": "https://zandronum.viosarcade.xyz,http://localhost:*,http://127.0.0.1:*,https://localhost,app://game",
+		// the website's domain, served from the repository's GitHub Pages site (src/site.js)
+		"SITE_HOST": "zandronum.viosarcade.xyz",
+		"SITE_ORIGIN": "https://agitationskeleton.github.io/zandronum-html5"
+	},
+	"routes": [
+		{ "pattern": "zandronumserver.viosarcade.xyz", "custom_domain": true },
+		{ "pattern": "zandronum.viosarcade.xyz", "custom_domain": true }
+	],
+	"workers_dev": true
+}
