@@ -36,6 +36,7 @@
 
 #include <stdio.h>
 #include <stdarg.h>
+#include <math.h>
 
 #include "doomtype.h"
 #include "v_video.h"
@@ -845,20 +846,23 @@ void DCanvas::FillBorder (FTexture *img)
 	{ // This is a 4:3 display, so no border to show
 		return;
 	}
-	int bordtop, bordbottom, bordleft, bordright, bord;
+	int bordtop, bordbottom, bordleft, bordright;
 	if (myratio & 4)
 	{ // Screen is taller than it is wide
 		bordleft = bordright = 0;
-		bord = Height - Height * BaseRatioSizes[myratio][3] / 48;
-		bordtop = bord / 2;
-		bordbottom = bord - bordtop;
+		// [zhtml5] up to the picture's own edges (VirtualToRealCoords: 600/BaseRatioSizes[][1] of the
+		// height, centred), not whole 48ths of the height, which left lines between border and picture
+		const double half = Height * 300.0 / BaseRatioSizes[myratio][1];
+		bordtop = MAX (0, (int)ceil (Height * 0.5 - half));
+		bordbottom = MAX (0, Height - (int)floor (Height * 0.5 + half));
 	}
 	else
 	{ // Screen is wider than it is tall
 		bordtop = bordbottom = 0;
-		bord = Width - Width * BaseRatioSizes[myratio][3] / 48;
-		bordleft = bord / 2;
-		bordright = bord - bordleft;
+		// [zhtml5] (the same: 960/BaseRatioSizes[][0] of the width)
+		const double half = Width * 480.0 / BaseRatioSizes[myratio][0];
+		bordleft = MAX (0, (int)ceil (Width * 0.5 - half));
+		bordright = MAX (0, Width - (int)floor (Width * 0.5 + half));
 	}
 
 	if (img != NULL)

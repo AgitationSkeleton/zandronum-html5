@@ -1,6 +1,6 @@
 {
   "name": "zandronum-html5-android",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Zandronum HTML5 as an Android app (Capacitor): the website's game, its files inside the app.",
   "license": "GPL-3.0-or-later",

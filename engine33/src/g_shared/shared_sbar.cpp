@@ -33,6 +33,7 @@
 */
 
 #include <assert.h>
+#include <math.h>
 
 #include "templates.h"
 #include "sbar.h"
@@ -1079,7 +1080,12 @@ void DBaseStatusBar::RefreshBackground () const
 	int x, x2, y, ratio;
 
 	ratio = CheckRatio (SCREENWIDTH, SCREENHEIGHT);
-	x = (!IsRatioWidescreen(ratio) || !Scaled) ? ST_X : SCREENWIDTH*(48-BaseRatioSizes[ratio][3])/(48*2);
+	// [zhtml5] The scaled bar's own edges (as VirtualToRealCoords draws it: centred, 960/BaseRatioSizes[][0]
+	// of the screen's width), not 48ths of the width: the width multiplier is a whole number of 48ths
+	// (17:10's 37 for 37.6, an any-ratio screen's rounded 64/aspect), which left up to several columns
+	// between the side fill and the bar never drawn (whatever was there before: lines down its sides).
+	const double barhalf = (IsRatioWidescreen(ratio) && Scaled) ? SCREENWIDTH * 480.0 / BaseRatioSizes[ratio == 6 ? 2 : ratio][0] : 0;	// (21:9 drawn as 16:9's)
+	x = (!IsRatioWidescreen(ratio) || !Scaled) ? ST_X : (int)floor (SCREENWIDTH * 0.5 - barhalf);
 	y = x == ST_X && x > 0 ? ST_Y : ::ST_Y;
 
 	if(!CompleteBorder)
@@ -1100,7 +1106,7 @@ void DBaseStatusBar::RefreshBackground () const
 		if(!CompleteBorder)
 		{
 			x2 = !IsRatioWidescreen(ratio) || !Scaled ? ST_X+HorizontalResolution :
-				SCREENWIDTH - (SCREENWIDTH*(48-BaseRatioSizes[ratio][3])+48*2-1)/(48*2);
+				(int)ceil (SCREENWIDTH * 0.5 + barhalf);
 		}
 		else
 		{

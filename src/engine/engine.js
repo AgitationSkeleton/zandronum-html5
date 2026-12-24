@@ -20,8 +20,9 @@
 //     transient: { cvar: value }, [touch] cvars for this game only: the ini keeps what it had (the
 //                            fullscreen HUD while touch plays: a desktop player's settings stay theirs)
 //     persist: true,         keep the ini (and saves) in IndexedDB (default true)
-//     profile: { name, claim, own },  a mod's own config over the main ini (profiles.js): claim the
-//                            keys its KEYCONF defaultbinds, own its CVARINFO cvar names
+//     profile: { name, claim, own, game },  a mod's own config over the main ini (profiles.js): claim
+//                            the keys its KEYCONF defaultbinds, own its CVARINFO cvar names, game
+//                            the ini's game sections (default Doom: Doom.Bindings)
 //     onExit(code, message), the engine stopped by itself: quit (0, "quit"),
 //                            an error (-1, the error), "restart" (0)
 //     onLog(line),           every line the engine prints
@@ -275,9 +276,9 @@ export class Engine {
       const path = `${CONFIG_DIR}/zandronum-${name}.ini`, store = `${CONFIG_DIR}/profile-${name}.json`;
       let stored = {};
       try { stored = JSON.parse(read(store) || '{}'); } catch { stored = {}; }
-      const before = composeProfile(read(MAIN_INI), stored, o.profile.claim || []);
+      const before = composeProfile(read(MAIN_INI), stored, o.profile.claim || [], o.profile.game || 'Doom');
       FS.writeFile(path, before);
-      eng.profile = { path, store, before, stored, own: o.profile.own || [], read };
+      eng.profile = { path, store, before, stored, own: o.profile.own || [], claim: o.profile.claim || [], read };
     }
 
     // [mobile] canOwn: the file system keeps the page's bytes (read only) instead of a copy of them
@@ -668,7 +669,7 @@ export class Engine {
       try {
         const now = p.read(p.path);
         if (now) {
-          const { main, stored } = splitProfile(p.read(MAIN_INI), now, p.before, p.stored, p.own);
+          const { main, stored } = splitProfile(p.read(MAIN_INI), now, p.before, p.stored, p.own, p.claim);
           this.mod.FS.writeFile(MAIN_INI, main);
           this.mod.FS.writeFile(p.store, JSON.stringify(stored));
           p.stored = stored;
