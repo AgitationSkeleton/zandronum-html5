@@ -199,16 +199,36 @@ function button(text, cls, run) {
 export function quickMenu(app) {
   const online = !!app.session;
   const resume = () => app.closeQuickMenu();
+  // ShareDoom's pause menu: Paused, Resume, Options, Quit Game (online the game goes on: it says so)
   return {
-    title: 'Game',
+    titlePic: 'M_PAUSE',
+    title: 'Paused',
+    big: true,
+    onBack: () => { resume(); return false; },
     items: () => [
       { type: 'action', label: 'Resume', run: resume },
-      { type: 'action', label: 'Game menu', run: () => { app.closeQuickMenu(); app.engine?.pressKey('Escape'); } },
+      { type: 'action', label: 'Options', run: () => app.menu.push(quickOptions(app)) },
+      // (single player: Zandronum's own Load and Save game screens, as ShareDoom's pause menu has them)
+      ...(online ? [] : [
+        { type: 'action', label: 'Load game', pic: 'M_LOADG', run: () => { app.closeQuickMenu(); app.engine?.command('menu_load'); } },
+        { type: 'action', label: 'Save game', pic: 'M_SAVEG', run: () => { app.closeQuickMenu(); app.engine?.command('menu_save'); } },
+      ]),
+      ...(online ? [{ type: 'action', label: 'Chat', run: () => { app.closeQuickMenu(); app.touchUi.openChat(); } }] : []),
+      { type: 'action', label: 'Quit Game', pic: 'M_QUITG', run: () => app.quitToTitle() },
+      ...(online ? [{ type: 'gap' }, { type: 'para', text: app.netLine?.() || 'Online: the game goes on while this menu is open.', center: true, color: 'gray' }] : []),
+    ],
+  };
+}
+
+/** The pause menu's Options: Zandronum's own menu (its controls, sound, game options) and the touch controls'. */
+function quickOptions(app) {
+  return {
+    title: 'Options',
+    items: () => [
+      { type: 'action', label: 'Game options', run: () => { app.closeQuickMenu(); app.engine?.pressKey('Escape'); } },
       { type: 'action', label: 'Touch controls', run: () => app.menu.push(app.S.touch()) },
       { type: 'action', label: 'Move the controls', run: () => app.editTouchLayout(true) },
-      ...(online ? [{ type: 'action', label: 'Chat', run: () => { app.closeQuickMenu(); app.touchUi.openChat(); } }] : []),
-      { type: 'action', label: online ? 'Leave the server' : 'Quit to title', run: () => app.quitToTitle() },
-      ...(online ? [{ type: 'para', text: app.netLine?.() || 'Online: the game goes on while this menu is open.', center: true, color: 'gray' }] : []),
+      { type: 'action', label: 'Performance', run: () => app.menu.push(app.S.performance()) },
       ...(touchSettings.touchControls === 'off' ? [{ type: 'para', text: 'Touch controls are off.', center: true, color: 'gray' }] : []),
     ],
   };

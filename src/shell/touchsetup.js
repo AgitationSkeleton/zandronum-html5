@@ -62,6 +62,7 @@ export function initTouch(app, host) {
     app.quickMenuOpen = true;
     // single player pauses (Zandronum's pause); online it cannot
     app.quickPaused = !app.session && !(app.engine.touchStatus()?.[7]);
+    app.engine.pagePause?.(true);           // (no engine pause picture under ours)
     if (app.quickPaused) app.engine.command('pause');
     touch.sink.release();
     document.body.classList.add('menu-open');
@@ -72,6 +73,7 @@ export function initTouch(app, host) {
     app.quickMenuOpen = false;
     document.body.classList.remove('menu-open');
     if (app.quickPaused && app.engine?.running && app.engine.touchStatus()?.[7]) app.engine.command('pause');
+    app.engine?.pagePause?.(false);
     app.quickPaused = false;
     app.engine?.focus?.();
   };

@@ -512,6 +512,12 @@ export class Engine {
     if (this.running && id >= 0) this.mod._zhtml5_touch_button(0, id, down ? 1 : 0);
   }
   touchReset() { if (this.running) this.mod._zhtml5_touch_reset(0); }
+  /** [touch] The page's own pause menu is over the game (no engine pause picture under it). */
+  pagePause(on) { if (this.running) this.mod._zhtml5_page_pause(on ? 1 : 0); }
+  /** [touch] Auto-use (ShareDoom's): Use held in the ticcmd while a usable line is in reach. */
+  touchAutoUse(on) { if (this.running) this.mod._zhtml5_touch_autouse(0, on ? 1 : 0); }
+  /** [touch] The automap by touch: a drag (fractions of the screen) pans, a pinch (its ratio) zooms. */
+  automapTouch(dx, dy, zoom) { if (this.running) this.mod._zhtml5_automap_touch(+dx || 0, +dy || 0, +zoom || 1); }
   touchStatus() {
     if (!this.running) return null;
     const m = this.mod;

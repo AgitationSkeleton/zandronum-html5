@@ -116,6 +116,12 @@ def main():
         alt = page.evaluate("(() => { const h = __shell.touch.huds.altfire; return !!h; })()")
         listed = page.evaluate("__shell.S.touchButtons().items().some((i) => /^Alt fire/.test(i.label))")
         check('Brutal Doom: its weapons alt-fire, so the Alt fire button is there (and listed)', hasalt == 1 and alt and listed, (hasalt, alt, listed))
+        # the weapon picker: a mod's own weapons keep the game's slot order and their own names
+        page.evaluate('__shell.touch.weaponSelect = true; __shell.touch.weapons = null'); time.sleep(0.6)
+        wl = page.evaluate('(__shell.touch.tiles || []).map((t) => [t.w.slot, t.w.class, t.w.label || null])')
+        page.evaluate('__shell.touch.weaponSelect = false'); time.sleep(0.3)
+        check("Brutal Doom's picker: its own weapons, by slot, with their own names (not Doom's nine)",
+              len(wl) > 0 and all(l is None for _, _, l in wl) and [x[0] for x in wl] == sorted(x[0] for x in wl), wl[:6])
         bx = boxes()
         check('three mod buttons on the screen', [x['label'] for x in bx] == ['KICK', 'RELOAD', 'GRENADE'], bx)
         a.shots and page.screenshot(path=os.path.join(a.shots, 'touch-brutal.png'))

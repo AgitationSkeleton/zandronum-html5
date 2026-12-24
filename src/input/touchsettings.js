@@ -8,10 +8,14 @@ const KEY = 'zandronum-html5:touch';
  * The touch controls' own buttons: [name, label, shown by default]. Each can be hidden or sized
  * (Touch buttons) and moved (Move the controls). Menu always shows: it is the way out.
  */
+// (ShareDoom's shown set by default: Fire, Map, the picker's spot, Use only in Modern (the other
+// layouts use by a tap in the upper middle, and auto-use); Zandronum's own extras off, apart from
+// Alt fire where the game has a weapon that alt-fires (touch.js) and Chat online. 'modern': shown
+// in the Modern layout only; null: online only.)
 export const TOUCH_BUTTONS = [
-  ['fire', 'Fire', true], ['altfire', 'Alt fire', true], ['use', 'Use', true], ['jump', 'Jump', true],
-  ['crouch', 'Crouch', true], ['next', 'Next weapon', false], ['prev', 'Previous weapon', false],
-  ['weaponSelect', 'Weapon picker', true], ['map', 'Map', true], ['scores', 'Scores', null],   // (null: on online, off offline)
+  ['fire', 'Fire', true], ['altfire', 'Alt fire', true], ['use', 'Use', 'modern'], ['jump', 'Jump', false],
+  ['crouch', 'Crouch', false], ['next', 'Next weapon', false], ['prev', 'Previous weapon', false],
+  ['weaponSelect', 'Weapon picker', true], ['map', 'Map', true], ['scores', 'Scoreboard', false],
   ['chat', 'Chat', null], ['console', 'Console', false], ['run', 'Run toggle', false],
   ['center', 'Center view', false], ['reload', 'Reload', false], ['zoom', 'Zoom', false],
   ['user1', 'User 1', false], ['user2', 'User 2', false], ['user3', 'User 3', false], ['user4', 'User 4', false],
@@ -40,6 +44,7 @@ export const DEFAULTS = Object.freeze({
   rampTurn: true,
   drawControls: true,
   touchOpacity: 10,           // tenths
+  autoUse: true,              // use by itself when a usable line is in reach (ShareDoom's and iOS's; engine: webtouch.cpp)
   touchHud: 'bar',            // the HUD while touch plays: 'bar' (the status bar: Zandronum's own setting) or 'full' (the fullscreen HUD, this game only)
   touchButtons: {},           // { name: { on, size } }
   touchLayout: null,          // { scheme, spots: { name: [x, y] } } (480x320)
@@ -120,6 +125,7 @@ export function validate(raw) {
     rampTurn: bool(r.rampTurn, d.rampTurn),
     drawControls: bool(r.drawControls, d.drawControls),
     touchOpacity: int(r.touchOpacity, 1, 10, d.touchOpacity),
+    autoUse: bool(r.autoUse, d.autoUse),
     touchHud: oneOf(r.touchHud, ['full', 'bar'], d.touchHud),
     touchButtons: cleanButtons(r.touchButtons),
     touchLayout: cleanLayout(r.touchLayout),
@@ -145,9 +151,10 @@ export function updateTouch(patch) {
 }
 
 /** Whether one of the controls' own buttons shows (its setting, else its default; online: Scores, Chat). */
-export function buttonShown(id, online) {
+export function buttonShown(id, online, scheme = touchSettings.touchScheme) {
   const own = touchSettings.touchButtons[id];
   if (typeof own?.on === 'boolean') return own.on;
   const def = TOUCH_BUTTONS.find(([n]) => n === id)?.[2];
+  if (def === 'modern') return scheme === 3;
   return def === null ? !!online : def !== false;
 }

@@ -28,6 +28,10 @@ extern double zhtml5_last_frame_ms;
 // [touch] Draw every n-th animation frame (web/webtouch.cpp zhtml5_frame_cap); 1 if not capped.
 extern int zhtml5_frame_interval;
 
+// [touch] 1 while the page's own pause menu is over the game (webtouch.cpp zhtml5_page_pause): the
+// engine's pause picture is not drawn under it.
+extern int zhtml5_page_paused;
+
 // [net] 1 while the page is hidden and the loop runs on timers (web/net_web.cpp).
 extern int zhtml5_net_hidden;
 

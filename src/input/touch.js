@@ -54,33 +54,39 @@ const TAPS = { next: 'weapnext', prev: 'weapprev', run: 'toggle cl_run', center:
 /** Control positions for a scheme: centre x, y and size (480x320). */
 export function schemeLayout(scheme, wide) {
   const S = wide ? 64 : 128, H = S / 2;
+  // ShareDoom's (iOS HudSetForScheme) for what it has: the sticks, Fire, Menu, Map, the scoreboard
+  // button beside Map, the weapon picker's spot on the status bar's middle (an invisible target, as
+  // on iOS); Zandronum's own buttons beside them (most hidden unless switched on: touchsettings.js)
   const L = {
-    weaponSelect: [240, 300, 40],
-    // (the top row: the shell's and Zandronum's screens)
-    map: [24, 24, 44], menu: [68, 24, 44], scores: [112, 24, 44], chat: [156, 24, 44], console: [200, 24, 40],
-    run: [24, 72, 40], center: [68, 72, 40],
+    weaponSelect: [240, 280, 40],
+    run: [24, 72, 40], center: [72, 72, 40],
   };
   if (scheme === 0) {           // single stick: turn on its x axis; Fire bottom right
     Object.assign(L, {
       forwardStick: [H, BOTTOM - H, S], turnStick: [H, BOTTOM - H, S],
-      fire: [VW - 40, BOTTOM - H, 80], altfire: [VW - 40, BOTTOM - H - 84, 52], jump: [VW - 104, BOTTOM - 20, 48],
-      crouch: [VW - 104, BOTTOM - 76, 44], use: [VW - 40, 28, 48], next: [VW - 96, 28, 44], prev: [VW - 148, 28, 40],
+      fire: [VW - 40, BOTTOM - H, 80], menu: [VW - 24, 24, 48], map: [24, 24, 48],
+      scores: [72, 24, 48], chat: [120, 24, 48], console: [168, 24, 48],
+      altfire: [VW - 40, BOTTOM - H - 84, 52], jump: [VW - 104, BOTTOM - 20, 48],
+      crouch: [VW - 104, BOTTOM - 76, 44], use: [VW - 76, 24, 48], next: [VW - 128, 24, 44], prev: [VW - 176, 24, 40],
       reload: [VW - 160, BOTTOM - 20, 40], zoom: [VW - 160, BOTTOM - 70, 40],
     });
   } else if (scheme === 3) {    // Modern: floating move stick, swipe look
     Object.assign(L, {
       moveStick: [88, BOTTOM - 80, S],
-      fire: [VW - 72, BOTTOM - 84, 88], altfire: [VW - 160, BOTTOM - 130, 52], use: [VW - 160, BOTTOM - 36, 48],
+      fire: [VW - 72, BOTTOM - 84, 88], use: [VW - 160, BOTTOM - 36, 48],
+      menu: [48 + 24, 24, 48], map: [24, 24, 48], scores: [120, 24, 48], chat: [168, 24, 48], console: [216, 24, 48],
+      altfire: [VW - 160, BOTTOM - 124, 52],
       jump: [VW - 32, BOTTOM - 168, 48], crouch: [VW - 32, BOTTOM - 4, 40], next: [VW - 88, BOTTOM - 176, 44],
       prev: [VW - 140, BOTTOM - 186, 40], reload: [VW - 210, BOTTOM - 36, 40], zoom: [VW - 210, BOTTOM - 84, 40],
     });
   } else {                      // 1 dual stick, 2 direction wheel
     Object.assign(L, {
       forwardStick: [H, BOTTOM - H, S], sideStick: [H, BOTTOM - H, S],
-      [scheme === 2 ? 'turnRotor' : 'turnStick']: [VW - H, BOTTOM - H, S],
-      fire: [VW - 40, 40, 80], altfire: [VW - 112, 30, 52], use: [VW - 172, 30, 46],
-      jump: [VW - 36, 120, 48], crouch: [VW - 92, 112, 44], next: [VW - 148, 104, 42], prev: [VW - 200, 104, 40],
-      reload: [VW - 228, 30, 40], zoom: [VW - 252, 72, 40],
+      [scheme === 2 ? 'turnRotor' : 'turnStick']: [VW - H, BOTTOM - H, S], fire: [VW - 40, 40, 80],
+      menu: [48 + 24, 24, 48], map: [24, 24, 48], scores: [120, 24, 48], chat: [168, 24, 48], console: [216, 24, 48],
+      altfire: [VW - 112, 32, 56], use: [VW - 176, 32, 48],
+      jump: [VW - 40, 120, 52], crouch: [VW - 100, 120, 48], next: [VW - 160, 112, 44], prev: [VW - 212, 112, 40],
+      reload: [VW - 232, 32, 40], zoom: [VW - 280, 32, 40],
     });
   }
   Object.assign(L, { user1: [300, 150, 36], user2: [340, 150, 36], user3: [300, 190, 36], user4: [340, 190, 36], taunt: [200, 72, 36] });
@@ -104,6 +110,10 @@ export function fireStickLayout(L, s) {
   delete out[from];
   return out;
 }
+
+/** Doom's weapons as ShareDoom's picker shows them (its WEAPONS: iOS's order and names). */
+const STOCK_WEAPONS = new Map([['Fist', 'fist'], ['Pistol', 'pistol'], ['Shotgun', 'shotgun'], ['Chaingun', 'chaingun'],
+  ['RocketLauncher', 'rockets'], ['PlasmaRifle', 'plasma'], ['BFG9000', 'BFG'], ['Chainsaw', 'chainsaw'], ['SuperShotgun', 'dblshotgun']]);
 
 const lookH = (s) => s.touchLookH / 5;
 const lookV = (s) => s.touchLookV / 5;
@@ -223,6 +233,7 @@ export class TouchControls {
   setActive(on) {
     this.active = on;
     document.body.classList.toggle('touch-active', on && this.running);
+    this.hooks.engine()?.touchAutoUse?.(on && this.running && touchSettings.autoUse);
     if (!on) { this.sink.release(); this.crouchOn = false; this.mods.releaseAll(); this.clear(); }
     this.hooks.onActive?.(on && this.running);
   }
@@ -234,14 +245,13 @@ export class TouchControls {
   layout(force) {
     const r = this.canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const inset = safeInsets();
-    if (!force && r.width === this.w && r.height === this.h && this.dpr === dpr && this.layoutKey === this.key() && inset.key === this.insetKey) return;
-    this.w = r.width; this.h = r.height; this.dpr = dpr; this.layoutKey = this.key(); this.insetKey = inset.key;
+    if (!force && r.width === this.w && r.height === this.h && this.dpr === dpr && this.layoutKey === this.key()) return;
+    this.w = r.width; this.h = r.height; this.dpr = dpr; this.layoutKey = this.key();
     this.canvas.width = Math.round(r.width * dpr);
     this.canvas.height = Math.round(r.height * dpr);
-    // (the controls stay inside the safe area: the notch, the home indicator)
-    this.ix = inset.left; this.iy = inset.top;
-    this.cw = Math.max(1, r.width - inset.left - inset.right); this.ch = Math.max(1, r.height - inset.top - inset.bottom);
+    // (the whole layer, as ShareDoom's: iOS's 480x320 geometry over the full screen)
+    this.ix = 0; this.iy = 0;
+    this.cw = Math.max(1, r.width); this.ch = Math.max(1, r.height);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const s = touchSettings;
     const online = !!this.hooks.online?.();
@@ -251,7 +261,7 @@ export class TouchControls {
     this.huds = {};
     for (const [name, [cx, cy, size]] of Object.entries(base)) {
       const stick = /Stick$|Rotor$/.test(name) && name !== 'fireStick';
-      if (!stick && name !== 'menu' && !buttonShown(name, online) && !this.editing) continue;
+      if (!stick && name !== 'menu' && !buttonShown(name, online, s.touchScheme)) continue;
       // (Alt fire: not offered where no weapon of the game alt-fires; the player's choice for it stays)
       if (name === 'altfire' && this.altfire !== true && !(this.editing && this.altfire === null)) continue;
       const [x, y] = custom[name] || [cx, cy];
@@ -548,19 +558,16 @@ export class TouchControls {
     if (st[ST.gamestate] !== GS_LEVEL) {
       // intermission and text screens: every new tap continues (Use for a tic, as a key does)
       sink.move(0, 0, 0, 0);
-      if ([...this.touches.values()].some((t) => t.down && t.stateCount === 1 && !inside(t.x, t.y, H.menu.x, H.menu.y, H.menu.w, H.menu.h))) sink.tap('use');
-      this.drawButton(H.menu, 'menu');
-      if (this.button(H.menu)) this.hooks.onMenu();
-      if (st[ST.gamestate] === GS_INTERMISSION || st[ST.gamestate] === GS_FINALE) { this.drawButton(H.scores, 'scores'); }
+      const finale = st[ST.gamestate] === GS_FINALE;
+      if ([...this.touches.values()].some((t) => t.down && t.stateCount === 1 && !(finale && inside(t.x, t.y, H.menu.x, H.menu.y, H.menu.w, H.menu.h)))) sink.tap('use');
+      if (finale) { this.drawButton(H.menu, 'menu'); if (this.button(H.menu)) this.hooks.onMenu(); }
       return;
     }
 
     if (st[ST.automap]) {
       sink.move(0, 0, 0, 0);
-      this.drawButton(H.map, 'map', true);
-      this.drawButton(H.menu, 'menu');
+      this.drawButton(H.map, 'map');
       if (this.button(H.map)) { sink.command('togglemap'); return; }
-      if (this.button(H.menu)) { this.hooks.onMenu(); return; }
       this.automapControls();
       return;
     }
@@ -573,11 +580,9 @@ export class TouchControls {
       this.weaponSelect = false;
       if (this.crouchOn) { this.crouchOn = false; sink.hold('crouch', false); }
       this.drawButton(H.menu, 'menu');
-      this.drawButton(H.scores, 'scores');
       this.drawButton(H.chat, 'chat');
       if (this.button(H.menu)) { this.hooks.onMenu(); return; }
       this.button(H.chat);
-      sink.hold('showscores', !!this.holdButton(H.scores));
       // iOS's respawn button (net games a bit lower): one object from frame to frame (button() knows a press by its owner)
       const m = this.vm();
       const btn = (this.respawnBtn ??= { name: 'respawn' });
@@ -589,9 +594,18 @@ export class TouchControls {
 
     if (this.weaponSelect) {
       sink.move(0, 0, 0, 0);
-      for (const n of Object.keys(HELD)) if (n !== 'scores') sink.hold(HELD[n], false);
-      this.drawWeaponSelect();
-      return;
+      for (const n of Object.keys(HELD)) sink.hold(HELD[n], false);
+      for (const hud of Object.values(H)) if (hud.touch || hud === H.weaponSelect) this.updateHud(hud);
+      const t = H.weaponSelect?.touch;
+      if (t && t.down && t.stateCount === 1) {
+        // re-tapping the spot closes the picker and cycles to the next weapon (iOS)
+        this.weaponSelect = false;
+        t.stateCount++;
+        sink.command('weapnext');
+      } else {
+        this.drawWeaponSelect();
+        return;
+      }
     }
 
     // a mod's own buttons (modtouch.js): they claim their touches before the sticks and look do
@@ -631,7 +645,7 @@ export class TouchControls {
     // (the buttons claim their touches before a free touch becomes a swipe)
     this.buttons(st, s, fireBtn || fsFire);
     // tap in the upper middle to use (iOS), where no control is
-    if (this.touchPressed(140, 40, 200, 150)) sink.tap('use');
+    if (this.touchPressed(140, 0, 240, 200)) sink.tap('use');
     this.lookControls(st, s, single);
     this.sendMove(forward, side);
 
@@ -677,7 +691,7 @@ export class TouchControls {
     }
     const lk = (this.lookHud ??= { name: 'look', touch: null });
     if (lk.touch && !lk.touch.down) lk.touch = null;
-    if (!lk.touch) {
+    if (!lk.touch && aim) {
       for (const t of this.touches.values()) {
         if (t.owner || !t.down || t.stateCount !== 1 || this.onControl(t)) continue;
         // (a tap in the use area stays a tap: it only looks once it moves)
@@ -686,7 +700,7 @@ export class TouchControls {
       }
     }
     if (lk.touch) this.swipe(lk.touch, s);
-    const f = H.fire;
+    const f = aim ? H.fire : null;
     for (const t of f ? this.touches.values() : []) {
       if (t.owner || !t.down || !inside(t.startX, t.startY, f.x - f.w / 2, f.y - f.h / 2, f.w * 2, f.h * 2)) continue;
       if (t.lx === undefined) { t.lx = t.x; t.ly = t.y; }
@@ -768,9 +782,10 @@ export class TouchControls {
     if (H.use?.fresh) sink.tap('use');
     for (const [name, cmd] of Object.entries(TAPS)) { this.holdButton(H[name]); if (H[name]?.fresh) sink.command(cmd); }
 
-    // the weapon picker: a tap on its spot opens it
-    this.holdButton(H.weaponSelect);
-    if (H.weaponSelect?.fresh) { this.weaponSelect = true; this.weapons = null; }
+    // the weapon picker: a touch that lands on its spot (the status bar's middle) opens it
+    this.updateHud(H.weaponSelect);
+    const ws = H.weaponSelect?.touch;
+    if (ws && ws.down && ws.stateCount === 1) { this.weaponSelect = true; this.weapons = null; }
 
     // (Join and the vote buttons come and go with what is on)
     const m = this.vm();
@@ -793,7 +808,7 @@ export class TouchControls {
     const menu = this.button(H.menu), map = this.button(H.map), chat = this.button(H.chat), con = this.button(H.console);
     for (const [name, icon] of [['altfire', 'altfire'], ['use', 'use'], ['next', 'next'], ['prev', 'prev'], ['menu', 'menu'],
       ['map', 'map'], ['scores', 'scores'], ['chat', 'chat'], ['console', 'console'], ['run', 'run'], ['center', 'center'],
-      ['weaponSelect', 'weapons'], ['reload', 'reload'], ['zoom', 'zoom'], ['taunt', 'taunt']]) this.drawButton(H[name], icon, H[name]?.active);
+      ['reload', 'reload'], ['zoom', 'zoom'], ['taunt', 'taunt']]) this.drawButton(H[name], icon, H[name]?.active);
     if (jumpOk) this.drawButton(H.jump, 'jump', H.jump?.active);
     if (crouchOk) this.drawButton(H.crouch, 'crouch', this.crouchOn);
     for (const n of ['user1', 'user2', 'user3', 'user4']) if (H[n]) this.drawLabel(H[n], n.toUpperCase().replace('USER', 'U'), H[n].active);
@@ -865,78 +880,92 @@ export class TouchControls {
   automapControls() {
     const free = [...this.touches.values()].filter((t) => t.down && (!t.owner || t.owner === DEAD));
     free.forEach((t) => { t.owner = DEAD; });
-    const am = this.automap;
+    const am = this.automap, eng = this.hooks.engine();
+    if (free.length !== 1) am.prev = null;
     if (free.length !== 2) am.pinch = null;
-    let zoom = 0;
-    if (free.length === 2) {
+    if (free.length === 1) {
+      const t = free[0];
+      if (am.prev) eng?.automapTouch?.((t.x - am.prev[0]) / this.w, (t.y - am.prev[1]) / this.h, 1);
+      am.prev = [t.x, t.y];
+    } else if (free.length === 2) {
       const d = Math.hypot(free[1].x - free[0].x, free[1].y - free[0].y);
-      if (am.pinch) zoom = d / am.pinch;
-      if (!am.pinch || Math.abs(Math.log(zoom)) > 0.02) am.pinch = d;
+      if (am.pinch) eng?.automapTouch?.(0, 0, d / am.pinch);
+      am.pinch = d;
     }
-    // (the map's own zoom buttons, held while the fingers spread or close)
-    this.sink.hold('am_zoomin', zoom > 1.02);
-    this.sink.hold('am_zoomout', zoom > 0 && zoom < 0.98);
   }
 
   // ---- the weapon picker: the player's weapons by slot (webtouch.cpp zhtml5_touch_weapons) ----
 
   drawWeaponSelect() {
+    // ShareDoom's (iOS DrawWeaponSelect): tiles of 120x80 in rows of three over the whole screen,
+    // the name on top in the menu font, the weapon as the player holds it below (the game's own
+    // picture: engine.weaponIcon), full colour if owned, black if not; a weapon out of ammo on red.
+    // Every weapon of the game's slots (a short last row centred); more than nine: smaller rows.
     const g = this.ctx, m = this.vm();
     if (!this.weapons || performance.now() - this.weaponsAt > 500) {
       try { this.weapons = this.hooks.engine()?.touchWeapons() || []; } catch { this.weapons = []; }
       this.weaponsAt = performance.now();
     }
-    const list = this.weapons.flatMap((s) => s.weapons.map((w) => ({ ...w, slot: s.slot })));
-    const per = 4, tw = 104, th = 64, gap = 8;
-    const rows = Math.max(1, Math.ceil(list.length / per));
-    const top = Math.max(8, (VH - rows * (th + gap)) / 2);
-    const tiles = list.map((w, i) => {
-      const row = (i / per) | 0, inRow = Math.min(per, list.length - row * per), col = i % per;
-      const vx = (VW - inRow * (tw + gap) + gap) / 2 + col * (tw + gap), vy = top + row * (th + gap);
-      return { w, x: this.vx(vx), y: this.vy(vy), bw: (tw * this.cw) / VW, bh: (th * this.ch) / VH };
-    });
-    this.tiles = tiles;
-    g.fillStyle = 'rgba(0,0,0,.45)';
-    g.fillRect(0, 0, this.w, this.h);
-    for (const { w, x, y, bw, bh } of tiles) {
-      const pressed = this.anyTouchIn(x, y, bw, bh);
-      g.fillStyle = pressed ? 'rgba(128,128,128,.85)' : w.ready ? 'rgba(150,40,40,.85)' : w.ammo ? 'rgba(40,40,40,.85)' : 'rgba(90,20,20,.8)';
-      roundRect(g, x, y, bw, bh, 6 * m); g.fill();
-      g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.stroke();
-      this.text(String(w.slot), x + 4 * m, y + 4 * m, 7 * m, 'left');
-      this.text((w.tag || w.class).toUpperCase().slice(0, 18), x + bw / 2, y + 4 * m, 7 * m, 'center', bw - 20 * m);
-      // the weapon's own picture (its icon or its pickup sprite, from the game: engine.weaponIcon)
+    let list = this.weapons.flatMap((s) => s.weapons.map((w) => ({ ...w, slot: s.slot })));
+    // Doom's own weapons only: ShareDoom's (Doom Classic for iOS's) nine tiles, in its order and with
+    // its names, the super shotgun's tile there even in Doom 1 (empty, as ShareDoom's); a mod's
+    // weapons keep the game's slot order and their own names
+    if (list.length && list.every((w) => STOCK_WEAPONS.has(w.class))) {
+      const by = new Map(list.map((w) => [w.class, w]));
+      list = [...STOCK_WEAPONS].map(([cls, label]) => ({ ...(by.get(cls) || { class: cls, owned: 0, ammo: 0, ready: 0 }), label }));
+    }
+    const rows = Math.max(1, Math.ceil(list.length / 3));
+    const k = Math.min(1, 3.6 / rows);                          // (88 a row: three rows fill the screen)
+    const scale = 0.75 * m * k;
+    this.tiles = [];
+    list.forEach((w, i) => {
+      const row = (i / 3) | 0, inRow = Math.min(3, list.length - row * 3);
+      const bx = (i % 3) + (3 - inRow) / 2;
+      const x = this.vx(bx * 160 + 20), y = this.vy(row * 88 * k), bw = (120 * this.cw) / VW, bh = (80 * k * this.ch) / VH;
+      const owned = w.owned !== 0 && w.owned !== false, empty = owned && !w.ammo;
+      const pressed = owned && this.anyTouchIn(x, y, bw, bh);
+      g.fillStyle = !owned ? 'rgba(50,50,50,.78)' : pressed ? 'rgba(128,128,128,.78)' : empty ? 'rgba(255,0,0,.55)' : 'rgba(255,255,255,.35)';
+      roundRect(g, x, y, bw, bh, 8 * m);
+      g.fill();
+      const label = this.hooks.smallText?.((w.label || w.tag || w.class).toUpperCase());
+      if (label) {
+        let lh = 8 * m * 1.2 * Math.max(0.7, k), lw = (label.width / label.height) * lh;
+        if (lw > bw - 8 * m) { lh *= (bw - 8 * m) / lw; lw = bw - 8 * m; }
+        g.imageSmoothingEnabled = false;
+        g.globalAlpha = owned && !empty ? 1 : 0.5;
+        g.drawImage(label, x + (bw - lw) / 2, y + 6 * m * k, lw, lh);
+        g.globalAlpha = 1;
+      }
       let pic = null;
       try { pic = this.hooks.engine()?.weaponIcon?.(w.class); } catch { pic = null; }
       if (pic) {
-        const top = y + 14 * m, bh2 = y + bh - 4 * m - top, bw2 = bw - 10 * m;
-        const k = Math.min(bw2 / pic.width, bh2 / pic.height, 3 * m);
+        let sw = pic.width * scale, sh = pic.height * scale;
+        const room = bh - 16 * m * k;                            // (a big mod sprite: fitted)
+        if (sh > room) { sw *= room / sh; sh = room; }
+        if (sw > bw - 4 * m) { sh *= (bw - 4 * m) / sw; sw = bw - 4 * m; }
+        g.filter = owned ? 'none' : 'brightness(0)';
+        g.globalAlpha = owned ? 1 : 0.7;
         g.imageSmoothingEnabled = false;
-        g.drawImage(pic, x + (bw - pic.width * k) / 2, top + (bh2 - pic.height * k) / 2, pic.width * k, pic.height * k);
+        g.drawImage(pic, x + (bw - sw) / 2, y + bh - sh - 2, sw, sh);
+        g.globalAlpha = 1;
+        g.filter = 'none';
       }
       w.pic = !!pic;
-    }
-    if (!list.length) this.text('NO WEAPONS', this.w / 2, this.h / 2, 10 * m, 'center');
-    const ws = this.huds.weaponSelect;
-    for (const t of this.touches.values()) {
-      const tile = tiles.find((b) => inside(t.startX, t.startY, b.x, b.y, b.bw, b.bh));
-      if (tile) {
-        // a tile: chosen where the finger lifts on it
-        if (!t.down && inside(t.x, t.y, tile.x, tile.y, tile.bw, tile.bh)) { this.weaponSelect = false; this.sink.command(`use ${tile.w.class}`); return; }
-      } else if (t.down && t.stateCount === 1) {
-        // anywhere else closes it (the picker's own spot again: the next weapon)
-        this.weaponSelect = false;
-        t.owner = DEAD;
-        if (ws && inside(t.x, t.y, ws.x, ws.y, ws.w, ws.h)) this.sink.command('weapnext');
-        return;
+      this.tiles.push({ w, x, y, bw, bh });
+      // released on an owned weapon: take it (Zandronum's "use", as its weapon slots would)
+      for (const t of this.touches.values()) {
+        if (!t.down && owned && inside(t.x, t.y, x, y, bw, bh) && t.owner !== this.huds.weaponSelect) {
+          this.weaponSelect = false;
+          this.sink.command(`use ${w.class}`);
+        }
       }
-    }
+    });
   }
 
   /** Small text of the menu's font (the IWAD's), else the canvas's own. */
-  text(s, x, y, h, align = 'left', maxW = Infinity) {
+  text(s, x, y, h, align = 'left', maxW = Infinity, color = 'white') {
     const g = this.ctx;
-    const pic = this.hooks.smallText?.(s, { color: 'white' });
+    const pic = this.hooks.smallText?.(s, color ? { color } : undefined);
     if (pic) {
       let lh = h, lw = (pic.width / pic.height) * lh;
       if (lw > maxW) { lh *= maxW / lw; lw = maxW; }
@@ -1169,6 +1198,7 @@ export class TouchControls {
       this.layout(true); this.hooks.sound?.('back'); return;
     }
     for (const hud of [...this.editModBoxes(), ...Object.values(this.huds)]) {
+      if (hud.name === 'weaponSelect') continue;
       if (inside(x, y, hud.x, hud.y, hud.w, hud.h)) {
         this.editing.drag = { hud, dx: hud.x - x, dy: hud.y - y };
         this.hooks.sound?.('select');
@@ -1231,7 +1261,7 @@ export class TouchControls {
     this.clear();
     g.fillStyle = 'rgb(32,32,32)';
     g.fillRect(0, 0, this.w, this.h);
-    this.text('DRAG THE CONTROLS', this.w / 2, this.vy(14) + 40 * this.vm(), 12 * this.vm(), 'center');
+    this.text('DRAG THE CONTROLS', this.w / 2, this.vy(14), 8 * this.vm() * 1.5, 'center', Infinity, null);
     g.fillStyle = 'rgba(255,255,255,.08)';
     g.fillRect(0, this.vy(BOTTOM), this.w, this.h - this.vy(BOTTOM));
     const H = this.huds;
@@ -1244,10 +1274,20 @@ export class TouchControls {
     this.drawFireStick(H.fireStick);
     for (const [name, icon] of [['altfire', 'altfire'], ['use', 'use'], ['jump', 'jump'], ['crouch', 'crouch'], ['next', 'next'],
       ['prev', 'prev'], ['menu', 'menu'], ['map', 'map'], ['scores', 'scores'], ['chat', 'chat'], ['console', 'console'],
-      ['run', 'run'], ['center', 'center'], ['weaponSelect', 'weapons'], ['reload', 'reload'], ['zoom', 'zoom'], ['taunt', 'taunt']]) this.drawButton(H[name], icon);
+      ['run', 'run'], ['center', 'center'], ['reload', 'reload'], ['zoom', 'zoom'], ['taunt', 'taunt']]) this.drawButton(H[name], icon);
     for (const n of ['user1', 'user2', 'user3', 'user4']) if (H[n]) this.drawLabel(H[n], n.toUpperCase().replace('USER', 'U'));
     for (const b of this.editModBoxes()) this.drawLabel(b, b.label);
-    for (const [k, r] of Object.entries(this.editButtons())) this.drawLabel(r, k === 'done' ? 'DONE' : 'RESET');
+    // Done and Reset as ShareDoom's: a dark box, the label in the menu font's own colour
+    for (const [k, r] of Object.entries(this.editButtons())) {
+      roundRect(g, r.x, r.y, r.w, r.h, 6); g.fillStyle = 'rgba(0,0,0,.5)'; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2; g.stroke();
+      const lab = this.hooks.smallText?.(k === 'done' ? 'DONE' : 'RESET');
+      if (lab) {
+        const lh = r.h * 0.36, lw = (lab.width / lab.height) * lh;
+        g.imageSmoothingEnabled = false;
+        g.drawImage(lab, r.x + (r.w - lw) / 2, r.y + (r.h - lh) / 2, lw, lh);
+      }
+    }
   }
 }
 
@@ -1257,22 +1297,4 @@ function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   if (g.roundRect) g.roundRect(x, y, w, h, r);
   else g.rect(x, y, w, h);
-}
-
-/** The safe-area insets in CSS pixels (the notch, the home indicator), from CSS env() through a probe element. */
-let probe = null;
-function safeInsets() {
-  if (!probe) {
-    probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;inset:0;'
-      + 'padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)';
-    document.body.append(probe);
-  }
-  const cs = getComputedStyle(probe);
-  const v = (k) => parseFloat(cs[k]) || 0;
-  const out = { top: v('paddingTop'), right: v('paddingRight'), bottom: v('paddingBottom'), left: v('paddingLeft') };
-  // (and a little off the very edges: Safari's edge swipes go back a page)
-  out.left = Math.max(out.left, 0); out.right = Math.max(out.right, 0);
-  out.key = `${out.top},${out.right},${out.bottom},${out.left}`;
-  return out;
 }

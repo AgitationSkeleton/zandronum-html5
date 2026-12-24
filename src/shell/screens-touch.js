@@ -29,7 +29,7 @@ export function touchScreens(app) {
       return [
         { type: 'choice', label: 'Touch controls', options: [['auto', 'On touch screens'], ['on', 'Always'], ['off', 'Off']],
           get: () => s.touchControls, set: (v) => { set({ touchControls: v }); app.touch?.running && app.touch.setActive(app.touch.wanted()); } },
-        { type: 'choice', label: 'Layout', options: [[0, 'Single thumbpad'], [1, 'Two sticks'], [2, 'Direction wheel'], [3, 'Modern (swipe look)']],
+        { type: 'choice', label: 'Layout', options: [[0, 'Single thumbpad'], [1, 'Dual thumbpad'], [2, 'Direction wheel'], [3, 'Modern (swipe look)']],
           get: () => s.touchScheme, set: (v) => set({ touchScheme: v, touchLayout: null }) },
         // (looking up and down by touch, ShareQuake's: the turn stick's y, swipes, the fire stick)
         { type: 'toggle', label: 'Vertical aim', get: () => s.touchVerticalAim, set: (v) => set({ touchVerticalAim: v }) },
@@ -59,6 +59,8 @@ export function touchScreens(app) {
         { type: 'gap' },
         { type: 'toggle', label: 'Center sticks', disabled: s.touchScheme === 3, get: () => s.centerSticks, set: (v) => set({ centerSticks: v }) },
         { type: 'toggle', label: 'Ramp turn', disabled: s.touchScheme === 3, get: () => s.rampTurn, set: (v) => set({ rampTurn: v }) },
+        // (ShareDoom's: use by itself facing a door or switch in reach; a tap on it then cancels)
+        { type: 'toggle', label: 'Auto use', get: () => s.autoUse, set: (v) => { set({ autoUse: v }); if (app.touch?.running) app.touch.setActive(app.touch.active); } },
         { type: 'toggle', label: 'Show controls', get: () => s.drawControls, set: (v) => set({ drawControls: v }) },
         { type: 'slider', label: 'Controls opacity', min: 1, max: 10, get: () => s.touchOpacity, set: (v) => set({ touchOpacity: v }) },
       ];

@@ -1138,7 +1138,8 @@ drawfullconsole:
 	}
 
 	// draw pause pic
-	if (paused && menuactive == MENU_Off)
+	// [zhtml5] (not under the page's own pause menu, the touch quick menu: it has its own Pause title)
+	if (paused && menuactive == MENU_Off && !zhtml5_page_paused)
 	{
 		FTexture *tex;
 		int x;

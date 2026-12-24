@@ -1376,10 +1376,38 @@ void AM_Stop ()
 //
 //=============================================================================
 
+// [zhtml5] Touch (src/input/touch.js, as ShareDoom's and Doom Classic for iOS): a drag pans the map
+// (it stops following the player until the map closes; am_followplayer itself is left alone), a
+// pinch zooms. dx, dy: the drag in fractions of the screen; zoom: the pinch's ratio (1: none).
+static bool zh_touchpan;
+
+void AM_TouchPan (double dx, double dy, double zoom)
+{
+	if (!automapactive)
+		return;
+	if (dx != 0 || dy != 0)
+	{
+		zh_touchpan = true;
+		m_x -= (fixed_t)(dx * m_w);
+		m_y += (fixed_t)(dy * m_h);
+		m_x2 = m_x + m_w;
+		m_y2 = m_y + m_h;
+	}
+	if (zoom > 0 && zoom != 1)
+	{
+		scale_mtof = (fixed_t)(scale_mtof * zoom);
+		if (scale_mtof < min_scale_mtof) scale_mtof = min_scale_mtof;
+		if (scale_mtof > max_scale_mtof) scale_mtof = max_scale_mtof;
+		scale_ftom = MapDiv(MAPUNIT, scale_mtof);
+		AM_activateNewScale();
+	}
+}
+
 void AM_Start ()
 {
 	if (!stopped) AM_Stop();
 	stopped = false;
+	zh_touchpan = false;	// [zhtml5]
 	AM_initVariables();
 }
 
@@ -1620,7 +1648,7 @@ void AM_Ticker ()
 
 	amclock++;
 
-	if (am_followplayer)
+	if (am_followplayer && !zh_touchpan)	// [zhtml5] (a touch drag pans: AM_TouchPan)
 	{
 		AM_doFollowPlayer();
 	}

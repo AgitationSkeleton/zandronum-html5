@@ -731,7 +731,7 @@ CCMD (select)
 }
 
 #ifdef __EMSCRIPTEN__
-void zhtml5_touch_ticcmd (int *forward, int *side, const int *forwardmove, const int *sidemove);	// [zhtml5]
+void zhtml5_touch_ticcmd (ticcmd_t *cmd, int *forward, int *side, const int *forwardmove, const int *sidemove);	// [zhtml5]
 #endif
 
 static inline int joyint(double val)
@@ -912,8 +912,9 @@ void G_BuildTiccmd (ticcmd_t *cmd)
 
 #ifdef __EMSCRIPTEN__
 	// [zhtml5] Touch controls (web/webtouch.cpp): analog moves and turn rates, added as the
-	// joystick's are; and the touch buttons a ticcmd has now seen are let go.
-	zhtml5_touch_ticcmd (&forward, &side, forwardmove, sidemove);
+	// joystick's are; the touch buttons a ticcmd has now seen are let go; and auto-use: Use held
+	// while a usable line is in reach (as Doom Classic for iOS; the player's own use, once a press).
+	zhtml5_touch_ticcmd (cmd, &forward, &side, forwardmove, sidemove);
 #endif
 
 	// Handle mice.

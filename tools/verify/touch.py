@@ -5,7 +5,9 @@ Freedoom: Phase 2 MAP01 started from the shell, then every control driven by CDP
 
     python tools/verify/touch.py [--shots DIR] [--only NAME,...]
 
-Checks: touch play comes on by itself; the status bar by default; Next weapon hidden by default;
+Checks: touch play comes on by itself; the status bar by default; ShareDoom's shown set and places, nothing
+over the status bar; Next weapon hidden by default; auto-use opens a door in reach (and not when off);
+the automap pans by a drag; the picker in ShareDoom's grid with the weapons the player lacks;
 no Alt fire button on Freedoom (no weapon alt-fires);
 the two sticks move and turn; vertical aim off (the default) leaves the pitch alone, on it looks;
 Fire spends ammo, Fire works under a held stick (two fingers); Jump, Crouch (a toggle); Map, the
@@ -77,6 +79,26 @@ ST = dict(altfire=28, gamestate=0, automap=1, menu=2, console=4, chat=6, paused=
           textEntry=15, slot=19, x=22, y=23, z=24, angle=25, ammo=26, viewheight=27)
 
 
+def e1m1_door():
+    """The shareware E1M1's first door (a DR line, special 1): its middle and its front normal (map units)."""
+    import struct
+    d = open(os.path.join(ROOT, 'wads', 'doom1.wad'), 'rb').read()
+    n, o = struct.unpack('<ii', d[4:12])
+    dirs = [(struct.unpack('<ii', d[o + 16 * i:o + 16 * i + 8]), d[o + 16 * i + 8:o + 16 * i + 16].rstrip(b'\0').decode()) for i in range(n)]
+    i = next(k for k, (_, nm) in enumerate(dirs) if nm == 'E1M1')
+    lump = lambda name: next(((p, s_) for (p, s_), nm in dirs[i:i + 11] if nm == name))
+    (lp, ls), (vp, vs) = lump('LINEDEFS'), lump('VERTEXES')
+    verts = [struct.unpack('<hh', d[vp + 4 * k:vp + 4 * k + 4]) for k in range(vs // 4)]
+    for k in range(ls // 14):
+        v1, v2, flags, special, tag, right, left = struct.unpack('<hhhhhhh', d[lp + 14 * k:lp + 14 * k + 14])
+        if special == 1:
+            (x1, y1), (x2, y2) = verts[v1], verts[v2]
+            dx, dy = x2 - x1, y2 - y1
+            ln = (dx * dx + dy * dy) ** 0.5
+            return ((x1 + x2) / 2, (y1 + y2) / 2), (dy / ln, -dx / ln)
+    raise RuntimeError('no door')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--shots')
@@ -126,6 +148,18 @@ def main():
         sb = page.evaluate(f'__shell.engine.log.slice({log0}).join(" ")')
         check('the status bar by default while touch plays (screenblocks is not the fullscreen HUD)', '"11"' not in sb and 'screenblocks' in sb, sb[-80:])
         check('Next weapon: hidden by default', hud('next') is None and hud('fire') is not None)
+        # ShareDoom's shown set: Fire, Map, Menu, the sticks; no Use, Jump, Crouch or Scoreboard by default
+        shown = page.evaluate('Object.keys(__shell.touch.huds).sort()')
+        check("ShareDoom's set by default (Dual thumbpad): sticks, Fire, Map, Menu, the picker's spot",
+              shown == sorted(['forwardStick', 'sideStick', 'turnStick', 'fire', 'map', 'menu', 'weaponSelect']), shown)
+        # the picker's spot on the status bar is a target only, never drawn (as iOS's): the layer is clear there
+        clear = page.evaluate("""(() => { const h = __shell.touch.huds.weaponSelect, c = __shell.touch.canvas, k = c.width / c.getBoundingClientRect().width;
+          const d = c.getContext('2d').getImageData(Math.round((h.x + h.w / 2) * k) - 8, Math.round((h.y + h.h / 2) * k) - 8, 16, 16).data;
+          let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; })()""")
+        check('nothing drawn over the status bar (the picker spot is invisible)', clear == 0, clear)
+        lay = page.evaluate("(() => { const H = __shell.touch.huds, c = (n) => [Math.round((H[n].x + H[n].w / 2) * 480 / __shell.touch.w), Math.round((H[n].y + H[n].h / 2) * 320 / __shell.touch.h)]; return { fire: c('fire'), menu: c('menu'), map: c('map'), ws: c('weaponSelect') }; })()")
+        check("...ShareDoom's places (iOS's 480x320): Fire 440,40, Menu 72,24, Map 24,24, the picker 240,280",
+              lay == {'fire': [440, 40], 'menu': [72, 24], 'map': [24, 24], 'ws': [240, 280]}, lay)
         st0 = st()
         check('Freedoom: no weapon alt-fires, so no Alt fire button (and not in the button list)',
               st0[28] == 0 and hud('altfire') is None and not page.evaluate("__shell.S.touchButtons().items().some((i) => /^Alt fire/.test(i.label))"), st0[28])
@@ -174,6 +208,8 @@ def main():
 
         # ---- jump, crouch ------------------------------------------------------------------------------
         if want('jumpcrouch'):
+            tset("{ touchButtons: { jump: { on: true }, crouch: { on: true } } }")
+            time.sleep(0.3)
             if S('jump'):
                 jx, jy, _ = hud('jump')
                 z0 = S('z'); zmax = z0
@@ -192,6 +228,8 @@ def main():
                 f.tap(cx, cy, i=5); time.sleep(0.8)
                 v2 = S('viewheight')
                 check('Crouch is a toggle: down on one tap, up on the next', v1 < v0 and v2 == v0, f'view height {v0} -> {v1} -> {v2}')
+            tset("{ touchButtons: {} }")
+            time.sleep(0.3)
 
         # ---- the map, the weapon picker -------------------------------------------------------------------
         if want('map'):
@@ -201,6 +239,18 @@ def main():
             shot('touch-automap')
             f.tap(x, y); time.sleep(0.4)
             check('Map opens the automap, and shuts it', on == 1 and S('automap') == 0)
+            # one finger drags the map (it stops following the player), as ShareDoom's: the map moves
+            f.tap(x, y); time.sleep(0.5)
+            snap = lambda: page.evaluate("(() => { const c = __shell.engine.canvas, g = document.createElement('canvas'); g.width = 422; g.height = 160; g.getContext('2d').drawImage(c, 0, 0, c.width, c.height * 0.8, 0, 0, 422, 160); return Array.from(g.getContext('2d').getImageData(0, 0, 422, 160).data.filter((_, i) => i % 4 === 1)); })()")
+            before = snap()
+            f.down(6, 400, 200)
+            for k in range(1, 9):
+                f.move(6, 400 + k * 25, 200 + k * 8); time.sleep(0.04)
+            f.up(6); time.sleep(0.4)
+            after = snap()
+            diff = sum(1 for a_, b_ in zip(before, after) if abs(a_ - b_) > 30)
+            check('the automap pans under a finger', diff > 100, f'{diff} pixels changed')
+            f.tap(x, y); time.sleep(0.4)
         if want('weapons'):
             page.evaluate("__shell.engine.command('give shotgun')")
             time.sleep(0.4)
@@ -209,6 +259,14 @@ def main():
             tiles = page.evaluate('(__shell.touch.tiles || []).map((t) => ({ cls: t.w.class, slot: t.w.slot, pic: !!t.w.pic, x: t.x + t.bw / 2, y: t.y + t.bh / 2 }))')
             shot('touch-weapons')
             check('the weapon picker shows the weapons by slot', page.evaluate('__shell.touch.weaponSelect') and len(tiles) >= 3, tiles)
+            geo = page.evaluate("(__shell.touch.tiles || []).slice(0, 3).map((t) => [Math.round(t.x * 480 / __shell.touch.w), Math.round(t.y * 320 / __shell.touch.h), Math.round(t.bw * 480 / __shell.touch.w), Math.round(t.bh * 320 / __shell.touch.h)])")
+            check("...in ShareDoom's grid: 120x80 tiles in rows of three from 20,0", geo[:3] == [[20, 0, 120, 80], [180, 0, 120, 80], [340, 0, 120, 80]], geo)
+            order = page.evaluate("(__shell.touch.tiles || []).map((t) => [t.w.class, t.w.label])")
+            check("...Doom's weapons in ShareDoom's order and names (fist pistol shotgun / chaingun rockets plasma / BFG chainsaw dblshotgun)",
+                  order == [['Fist', 'fist'], ['Pistol', 'pistol'], ['Shotgun', 'shotgun'], ['Chaingun', 'chaingun'], ['RocketLauncher', 'rockets'],
+                            ['PlasmaRifle', 'plasma'], ['BFG9000', 'BFG'], ['Chainsaw', 'chainsaw'], ['SuperShotgun', 'dblshotgun']], order)
+            unowned = page.evaluate("(__shell.touch.tiles || []).filter((t) => !t.w.owned).length")
+            check('...the weapons the player lacks too (black, as ShareDoom\'s)', unowned >= 3, unowned)
             icon = page.evaluate("(() => { const c = __shell.engine.weaponIcon('Shotgun'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return [c.width, c.height, n]; })()")
             check("...the weapons with the game's own picture (the pistol's and shotgun's: drawn)", all(t['pic'] for t in tiles if t['slot'] > 1) and icon and icon[2] > 100, icon)
             pick = next((t for t in tiles if t['slot'] == 3), None)
@@ -223,7 +281,7 @@ def main():
             check('Menu opens the quick menu, and single player pauses', page.evaluate('__shell.quickMenuOpen && document.body.classList.contains("menu-open")') and S('paused') == 1)
             shot('touch-quickmenu')
             labels = page.evaluate('__shell.menu.items.filter((i) => i.type === "action").map((i) => i.label)')
-            check('...Resume, Game menu, Touch controls, Move the controls, Quit', labels[:4] == ['Resume', 'Game menu', 'Touch controls', 'Move the controls'], labels)
+            check("...ShareDoom's pause menu: Paused; Resume, Options, Load game, Save game, Quit Game", labels[:5] == ['Resume', 'Options', 'Load game', 'Save game', 'Quit Game'] and page.evaluate('__shell.menu.screen.title') == 'Paused', labels)
             page.evaluate("__shell.menu.items.find((i) => i.label === 'Resume').run()")
             time.sleep(0.4)
             check('Resume: back in the game, not paused', not page.evaluate('__shell.quickMenuOpen') and S('paused') == 0)
@@ -232,7 +290,9 @@ def main():
         if want('enginemenu'):
             x, y, _ = hud('menu')
             f.tap(x, y); time.sleep(0.4)
-            page.evaluate("__shell.menu.items.find((i) => i.label === 'Game menu').run()")
+            page.evaluate("__shell.menu.items.find((i) => i.label === 'Options').run()")
+            time.sleep(0.3)
+            page.evaluate("__shell.menu.items.find((i) => i.label === 'Game options').run()")
             time.sleep(0.6)
             check("Game menu opens Zandronum's menu; the controls let taps through", S('menu') != 0 and page.evaluate("document.body.classList.contains('touch-passthrough')"))
             shot('touch-enginemenu')
@@ -323,6 +383,48 @@ def main():
             check('...the game uses the new place', abs(nx - (x - 100)) < 6 and abs(ny - (y + 50)) < 6, f'{(x, y)} -> {(nx, ny)}')
 
         # ---- every slider sets only its own value -----------------------------------------------------------
+        # ---- auto-use: facing a door in reach opens it (ShareDoom's, iOS's) --------------------------------------
+        if want('autouse'):
+            page.evaluate("__shell.quitToTitle()")
+            time.sleep(1)
+            page.evaluate("""(async () => { const C = await import('/src/shell/catalog.js'); __shell.S.play(C.iwadById('doom1'));
+              if (__shell.menu.screen.title === 'Which Episode?') __shell.menu.items[0].run(); __shell.menu.items[2].run(); })()""")
+            wait_level()
+            time.sleep(1.5)
+            f.tap(422, 150, i=1); time.sleep(0.5)
+            door = e1m1_door()
+            def face(px, py, ang):
+                page.evaluate(f"__shell.engine.command('warp {px} {py}')")
+                time.sleep(0.4)
+                cur = S('angle') / 100
+                d = ((ang - cur + 540) % 360) - 180
+                page.evaluate(f"__shell.engine.touchLook({-d * 65536 / 360}, 0)")
+                time.sleep(0.4)
+            (mx, my), (nx, ny) = door
+            import math
+            ang = math.degrees(math.atan2(-ny, -nx)) % 360
+            px, py = round(mx + nx * 40), round(my + ny * 40)
+            tset('{ autoUse: false }'); page.evaluate('__shell.touch.setActive(true)')
+            face(px, py, ang)
+            off = st()[30]
+            fx2, fy2, fw2 = hud('forwardStick')
+            walk = lambda: (f.down(1, fx2, fy2), time.sleep(0.1), f.move(1, fx2, fy2 - fw2 * 0.45), time.sleep(1.2), f.up(1), time.sleep(0.3))
+            walk()
+            stuck = (S('x') - mx) * nx + (S('y') - my) * ny
+            check('Auto use off: the closed door stops the player', stuck > -8, f'{stuck:.0f} units past')
+            face(px, py, ang)
+            tset('{ autoUse: true }'); page.evaluate('__shell.touch.setActive(true)')
+            time.sleep(0.3)
+            on = st()[30]
+            check('auto-use: a door in reach is seen (and not with Auto use off)', on == 1 and off == 0, (off, on))
+            time.sleep(2.0)
+            p0 = (S('x'), S('y'))
+            walk()
+            p1 = (S('x'), S('y'))
+            past = (p1[0] - mx) * nx + (p1[1] - my) * ny
+            check('...and it opens by itself: the player walks through it', past < -16, f'{past:.0f} units past the door ({p0} -> {p1})')
+            shot('touch-autouse')
+
         if want('sliders'):
             bad = page.evaluate("""(async () => {
               const T = await import('/src/input/touchsettings.js');
