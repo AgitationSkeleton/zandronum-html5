@@ -34,6 +34,7 @@ export const DEFAULTS = Object.freeze({
   lastGame: { iwad: null, episode: 0, skill: 2 },
   modExtras: {},              // a Recommended mod's optional add-ons switched on: { doommetal: true }
   modVersions: {},            // a Recommended mod's chosen release: { brutal: 'v20b' } (else its first, Latest)
+  wotdMod: 'none',            // the Wad of the Day's mod: 'none', 'brutal' or 'd4v' (screens.js S.wotd)
 });
 
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -93,6 +94,7 @@ export function validate(raw) {
       .filter(([k, v]) => /^[a-z0-9]{1,24}$/.test(k) && typeof v === 'string' && /^[a-z0-9]{1,24}$/.test(v)).slice(0, 16)),
     modExtras: Object.fromEntries(Object.entries(r.modExtras && typeof r.modExtras === 'object' ? r.modExtras : {})
       .filter(([k, v]) => /^[a-z0-9]{1,24}$/.test(k) && v === true).slice(0, 16)),
+    wotdMod: oneOf(r.wotdMod, ['none', 'brutal', 'd4v'], d.wotdMod),
     lastGame: {
       iwad: typeof lg.iwad === 'string' ? lg.iwad : d.lastGame.iwad,
       episode: clampInt(lg.episode, 0, 9, 0),

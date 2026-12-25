@@ -3,7 +3,7 @@
 
 import { IWADS, SKILLS, iwadById } from './catalog.js';
 import { settings, update, THEMES, TITLE_IWADS } from './settings.js';
-import { library } from '../wads/library.js';
+import { library, wotd } from '../wads/library.js';
 import { fullscreen } from './fullscreen.js';
 import { VERSION } from '../version.js';
 import { mods } from '../mods/mods.js';
@@ -56,9 +56,59 @@ export function screens(app) {
       { type: 'action', label: 'LIMEWAR  by Vio', run: () => S.limewar() },
       ...modList.map((m) => ({ type: 'action', label: m.title, run: () => S.mod(m) })),
       GAP,
+      { type: 'action', label: 'Wad of the Day', run: fetchWotd },
       { type: 'action', label: 'Your WADs', run: () => app.menu.push(S.addons()) },
     ],
   });
+
+  // ---- the Wad of the Day (ShareDoom's) -----------------------------------------------------
+
+  // Fetched again on every pick (library.js wotd), replacing the last. Played on the player's own
+  // Doom II, else Freedoom: Phase 2; plain, or with Brutal Doom (its version and Doom Metal music, as
+  // on its own screen) or Doom 4 Vanilla.
+  const WOTD_MODS = ['brutal', 'd4v'];
+  const wotdBase = () => iwadGames().find((g) => g.game === 'doom2') || iwadById('freedoom2');
+  const wotdMod = () => (settings.wotdMod !== 'none' && modList.find((m) => m.id === settings.wotdMod)) || null;
+  let wotdTicket = 0;
+  const fetchWotd = () => {
+    const ticket = ++wotdTicket;
+    const wait = { title: 'Wad of the Day', items: [P('Fetching today\'s Wad of the Day...', { center: true })] };
+    app.menu.push(wait);
+    wotd.fetch().then((e) => {
+      if (ticket !== wotdTicket || app.menu.screen !== wait) return;
+      app.menu.pop();
+      app.menu.push(S.wotd(e));
+    }, (err) => {
+      if (ticket !== wotdTicket || app.menu.screen !== wait) return;
+      app.menu.pop();
+      app.menu.push({ title: 'Wad of the Day', items: [P(err.text || err.message || String(err), { center: true })] });
+    });
+  };
+  S.wotd = (e) => ({
+    title: 'Wad of the Day',
+    items: () => {
+      const base = wotdMod(), parts = base && modParts(base, { levels: false });
+      return [
+        P(e.title, { center: true }),
+        P(`by ${e.author}, on ${wotdBase().title}`, { center: true, color: 'gray' }),
+        GAP,
+        { type: 'action', label: 'Play', run: () => S.wotdPlay(e) },
+        { type: 'choice', label: 'Mod', options: [['none', 'None'], ...modList.filter((m) => WOTD_MODS.includes(m.id)).map((m) => [m.id, m.title])],
+          get: () => (wotdMod() ? settings.wotdMod : 'none'), set: (v) => update({ wotdMod: v }) },
+        ...(parts ? [...parts.version(), ...parts.toggles()] : []),
+        GAP,
+        P('Check back daily for a fresh SLIGE-generated Megawad from soulsphere.org!', { center: true, color: 'gray' }),
+      ];
+    },
+  });
+  // (with a mod: downloaded first if need be; the day's WAD loads last, so its levels win over a mod's
+  // own: D4V carries a MAP07)
+  S.wotdPlay = (e) => {
+    const g = wotdBase(), base = wotdMod();
+    if (!base) return S.play(g, [e]);
+    const p = modParts(base, { levels: false });
+    return p.have(() => p.withExtras((f) => S.play(g, [...f.engine, ...f.mod, ...f.extras, e], p.prof)));
+  };
 
   // A game: its episode (Doom 1 games), then the skill.
   // A mod's player classes (Brutal Doom's), asked first as Zandronum's New Game menu does: without one
@@ -114,7 +164,7 @@ export function screens(app) {
   S.addons = () => ({
     title: 'Your WADs',
     items: () => {
-      const mods = library.list().filter((e) => !e.mod && (e.kind === 'pwad' || e.kind === 'pk3' || e.kind === 'deh'));
+      const mods = library.list().filter((e) => !e.mod && !e.wotd && (e.kind === 'pwad' || e.kind === 'pk3' || e.kind === 'deh'));
       return [
         ...mods.map((e) => ({ type: 'action', label: e.title.slice(0, 28), run: () => app.menu.push(S.playOn(e)) })),
         ...(mods.length ? [] : [P('No add-ons. Upload one in Manage WADs.', { center: true, color: 'gray' })]),
@@ -190,21 +240,38 @@ export function screens(app) {
     const v = m.versions.find((x) => x.id === settings.modVersions[m.id]) || m.versions[0];
     return { ...m, id: v === m.versions[0] ? m.id : `${m.id}${v.id}`, files: v.files, version: v.version, profile: v.profile, classes: v.classes };
   };
-  S.mod = (base) => {
+  // A mod's chosen release, its own config, and its optional add-ons (S.mod, S.wotd). levels: false
+  // leaves out the add-ons with levels of their own (PSX Doom Maps: the Wad of the Day has its own).
+  const modParts = (base, { levels = true } = {}) => {
     const m = release(base);
     // (its own config over the main one: Brutal Doom's binds and settings, profiles.js)
     const prof = { mod: base.id, ...(m.profile ? { profile: { name: base.id, ...m.profile } } : {}), ...(m.classes ? { classes: m.classes } : {}), ...(m.noExtras ? { noExtras: m.noExtras } : {}) };
+    const extras = (m.extras || []).filter((x) => levels || !x.episodes);
     // (an extra switched on can rule others out: PSX Doom Maps and the Doom Metal music)
-    const ruledOut = (x) => (m.extras || []).some((y) => y !== x && settings.modExtras[y.id] && (y.disables || []).includes(x.id));
-    const extrasOn = () => (m.extras || []).filter((x) => settings.modExtras[x.id] && !ruledOut(x));
-    // an extra with its own levels (PSX Doom Maps): only the games it runs on, and its episodes
-    const levelsOn = () => extrasOn().find((x) => x.episodes);
-    // (switched-on extras come after the mod, so their music and the like win)
+    const ruledOut = (x) => extras.some((y) => y !== x && settings.modExtras[y.id] && (y.disables || []).includes(x.id));
+    const extrasOn = () => extras.filter((x) => settings.modExtras[x.id] && !ruledOut(x));
+    // (switched-on extras come after the mod, so their music and the like win): then({ engine, mod, extras })
     const withExtras = (then) => {
       const need = extrasOn().find((x) => mods.missing(x).length);
-      if (!need) return then([...(m.engineFiles || []).map((n) => ({ engine: n })), ...mods.files(m), ...extrasOn().flatMap((x) => mods.files(x))]);
+      if (!need) return then({ engine: (m.engineFiles || []).map((n) => ({ engine: n })), mod: mods.files(m), extras: extrasOn().flatMap((x) => mods.files(x)) });
       return ask(need, () => withExtras(then));
     };
+    // (the release is downloaded when it is first played: the version is chosen on the screen)
+    const have = (then) => (mods.missing(m).length ? ask(m, then) : then());
+    // a choice of releases (Brutal Doom: Latest or v20b); changed(): after a new one is chosen
+    const version = (changed = () => {}) => (base.versions ? [{ type: 'choice', label: 'Version', options: base.versions.map((v) => [v.id, v.title]),
+      get: () => (base.versions.find((v) => v.id === settings.modVersions[base.id]) || base.versions[0]).id,
+      set: (v) => { update({ modVersions: { ...settings.modVersions, [base.id]: v } }); changed(); } }] : []);
+    // optional add-ons (Brutal Doom: the Doom Metal music), downloaded when first used
+    const toggles = () => extras.map((x) => ({ type: 'toggle', label: x.title, disabled: ruledOut(x),
+      get: () => !!settings.modExtras[x.id] && !ruledOut(x), set: (v) => update({ modExtras: { ...settings.modExtras, [x.id]: v } }) }));
+    return { m, prof, extrasOn, withExtras, have, version, toggles };
+  };
+  S.mod = (base) => {
+    const { m, prof, extrasOn, withExtras: parts, have, version, toggles } = modParts(base);
+    const withExtras = (then) => parts((p) => then([...p.engine, ...p.mod, ...p.extras]));
+    // an extra with its own levels (PSX Doom Maps): only the games it runs on, and its episodes
+    const levelsOn = () => extrasOn().find((x) => x.episodes);
     const play = () => {
       const files = mods.files(m);
       if (m.iwad) {
@@ -224,21 +291,16 @@ export function screens(app) {
         items: () => [
           H('Play on'),
           // (a choice of releases: the screen comes back with the other one's files)
-          ...(base.versions ? [{ type: 'choice', label: 'Version', options: base.versions.map((v) => [v.id, v.title]),
-            get: () => (base.versions.find((v) => v.id === settings.modVersions[base.id]) || base.versions[0]).id,
-            set: (v) => { update({ modVersions: { ...settings.modVersions, [base.id]: v } }); app.menu.pop(); S.mod(base); } }, GAP] : []),
+          ...(base.versions ? [...version(() => { app.menu.pop(); S.mod(base); }), GAP] : []),
           ...bases().map((g) => ({ type: 'action', label: g.title,
             run: () => have(() => withExtras((all) => (m.play === 'modifier' ? S.play(g, all, prof) : app.startGame(g, { files: all, title: true, bareIwad: !!m.bareIwad, keepIwad: m.keepIwad, ...prof })))) })),
           // (a modifier goes over LIMEWAR too)
           ...(m.play === 'modifier' && !levelsOn() ? [{ type: 'action', label: 'LIMEWAR  by Vio', run: () => have(() => withExtras((all) => S.limewar(all, prof))) }] : []),
           // optional add-ons (Brutal Doom: the Doom Metal music), downloaded when first used
-          ...(m.extras?.length ? [GAP, ...m.extras.map((x) => ({ type: 'toggle', label: x.title, disabled: ruledOut(x),
-            get: () => !!settings.modExtras[x.id] && !ruledOut(x), set: (v) => update({ modExtras: { ...settings.modExtras, [x.id]: v } }) }))] : []),
+          ...(m.extras?.length ? [GAP, ...toggles()] : []),
         ],
       });
     };
-    // (the release is downloaded when it is first played: the version is chosen on the next screen)
-    const have = (then) => (mods.missing(m).length ? ask(m, then) : then());
     if (base.versions || !mods.missing(m).length) return play();
     return ask(m, play);
   };
@@ -299,7 +361,7 @@ export function screens(app) {
   S.wads = () => ({
     title: 'WADs',
     items: () => {
-      const all = library.list();
+      const all = library.list().filter((e) => !e.wotd);     // (the Wad of the Day: its own entry, replaced daily)
       return [
         { type: 'action', label: 'Upload WAD / PK3', run: () => task('Upload', () => library.pickFile().then(() => app.menu.render())) },
         GAP,
@@ -405,6 +467,9 @@ export function screens(app) {
       P('Doom by id Software. The shareware episode is free to share.'),
       H('Freedoom and FreeDM'),
       P('The Freedoom project. BSD licence. freedoom.github.io', { color: 'gray' }),
+      H('Wad of the Day'),
+      P('A new SLIGE megawad every day by Simon Howard; SLIGE by David M. Chess.'),
+      P('Public domain. soulsphere.org', { color: 'gray' }),
       H('LIMEWAR'),
       P('By Vio. Music: remixes and covers by SilentZorah (ZoraSoft.net).'),
       H('This page'),

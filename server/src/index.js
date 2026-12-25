@@ -4,6 +4,7 @@
 // (the files may not be redistributed: they stream through).
 //
 //   GET /mods/<file name>     the file (Range requests pass through)
+//   GET /wads/wotd            today's Wad of the Day (soulsphere.org's daily SLIGE megawad, a zip: wotd.js)
 //   GET /health
 //
 // On the website's own domain (SITE_HOST, zandronum.viosarcade.xyz) it serves the website instead:
@@ -12,6 +13,7 @@
 import mods from '../../src/mods/mods.json';
 import { json, cors, preflight, allowedOrigin } from './http.js';
 import { handleSite } from './site.js';
+import { wotdFile } from './wotd.js';
 
 const HOSTS = { tspg: (name) => `https://allfearthesentinel.com/zandronum/download.php?file=${encodeURIComponent(name)}` };
 const FILES = new Map([...mods.mods, mods.limewar || {}, mods.deathmatch || {}].flatMap((m) => [...(m.files || []), ...(m.versions || []).flatMap((v) => v.files), ...(m.extras || []).flatMap((x) => x.files)])
@@ -60,6 +62,7 @@ export default {
     if (request.method === 'OPTIONS') return preflight(env, request);
     if (request.method !== 'GET' && request.method !== 'HEAD') return json(env, request, { error: 'method' }, 405);
     if (url.pathname === '/health') return json(env, request, { ok: true });
+    if (url.pathname === '/wads/wotd') return wotdFile(request, env);
     if (url.pathname.startsWith('/mods/')) {
       let name;
       try { name = decodeURIComponent(url.pathname.slice(6)); } catch { return json(env, request, { error: 'path' }, 400); }

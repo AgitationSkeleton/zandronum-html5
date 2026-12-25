@@ -10,9 +10,12 @@
 //   library.remove(sha1)
 //   library.pickFile()              the browser's file picker, then add; resolves the entry or null
 //   library.onChange                Set of callbacks
+//   wotd.fetch()                    today's Wad of the Day (replacing the last); resolves its entry
 
 import { Wad } from '../wad/wad.js';
 import { sha1 } from './sha1.js';
+import { isZip as zipped, unpack } from './zip.js';
+import { serverRoot } from '../mods/server.js';
 
 const DB = 'zandronum-html5-wads';
 const MAX = 1024 * 1024 * 1024;           // (a big mod pk3 is a few hundred MB)
@@ -122,5 +125,47 @@ export const library = {
       document.body.append(input);
       input.click();
     });
+  },
+};
+
+// ---- the Wad of the Day ---------------------------------------------------------------------
+
+/**
+ * Simon Howard's daily SLIGE megawad (soulsphere.org/hacks/slige/, public domain): 32 new levels for
+ * Doom II every day, through the server (GET /wads/wotd), as ShareDoom has it. Fetched again each
+ * time it is picked; the new one replaces the last in the library (entry.wotd: not in Your WADs).
+ */
+const WOTD_MAX = 16 * 1024 * 1024;
+export const wotd = {
+  /** The current one in the library, or null. */
+  current: () => library.list().find((e) => e.wotd) || null,
+  async fetch() {
+    await readyP;
+    let r;
+    try { r = await fetch(`${serverRoot()}/wads/wotd`); } catch { throw userError('Could not reach the server.'); }
+    if (!r.ok) {
+      let msg = r.status === 429 ? 'Too many downloads at once: try again in a minute.' : `The server answered ${r.status}.`;
+      try { const j = await r.json(); if (j.message) msg = j.message; } catch { /* not json */ }
+      throw userError(msg);
+    }
+    const raw = new Uint8Array(await r.arrayBuffer());
+    if (raw.length > WOTD_MAX) throw userError('The file is too big.');
+    let wad = raw, texts = [];
+    if (zipped(raw)) {
+      let u;
+      try { u = await unpack(raw); } catch (e) { throw userError(e.message || String(e)); }
+      const f = u.files.find((x) => /\.wad$/i.test(x.name));
+      if (!f) throw userError('Today\'s Wad of the Day has no WAD in it.');
+      wad = f.bytes; texts = u.texts;
+    }
+    if (!(wad.length >= 12 && String.fromCharCode(...wad.subarray(0, 4)) === 'PWAD')) throw userError('Today\'s Wad of the Day is not a WAD.');
+    const info = sortWad(wad, 'megawad.wad');
+    if (!info.maps.length) throw userError('Today\'s Wad of the Day has no levels.');
+    const text = texts.map((t) => t.text).join('\n');
+    const field = (k) => (new RegExp(`^\\s*${k}\\s*:\\s*(.+)$`, 'mi').exec(text)?.[1] || '').trim();
+    const hash = await sha1(wad);
+    for (const m of [...metas.values()]) if (m.wotd && m.sha1 !== hash) await library.remove(m.sha1);
+    return library.addBytes(wad, 'megawad.wad', { wotd: true, title: field('Title').slice(0, 40) || 'Wad of the Day',
+      author: field('Author').slice(0, 40) || 'Simon Howard (SLIGE)' });
   },
 };

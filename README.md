@@ -23,6 +23,8 @@ controls, and installs on PC and Android.
 - **Recommended mods:** Brutal Doom, Doom 4 Vanilla, PSX Doom TC and Mega Man 8-Bit Deathmatch,
   downloaded when first picked and kept in the browser. They are not part of this repository:
   the page fetches them from their host.
+- **Wad of the Day:** a fresh SLIGE-generated megawad from soulsphere.org every day, played plain
+  or with Brutal Doom or Doom 4 Vanilla, on Freedoom: Phase 2 or your own Doom II.
 - **Renderers:** software or OpenGL (WebGL through gl4es), at any aspect ratio.
 
 <p>
@@ -109,6 +111,8 @@ are in `src/`.
   [PSX Doom TC](https://www.doomworld.com/psxdoom/) by the PSX Doom TC team,
   [Mega Man 8-Bit Deathmatch](https://cutstuff.net/mm8bdm/) by the MM8BDM team, and the Doom
   Metal music, 150 Skins and Quake III announcer packs by their authors.
+- **Wad of the Day:** a new [SLIGE](https://soulsphere.org/hacks/slige/) megawad every day by Simon
+  Howard; SLIGE by David M. Chess. Public domain, fetched from soulsphere.org.
 
 ## License
 
