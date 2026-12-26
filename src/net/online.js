@@ -28,6 +28,8 @@
 //   const session = await connect({ host, server, iwad, files, password, joinPassword,
 //                                   name, engineOptions, onEvent, relayUrl, direct })
 //       direct: true in the apps: their own UDP straight to the server (direct.js), no relay
+//       socket: a socket of RelaySocket's shape to use instead (a LAN or Bluetooth game's: lanroom.js
+//       joinRoom().gameSocket(), whose `transport` is 'lan' or 'bt')
 //       Starts the engine (src/engine/engine.js Engine.start: iwad { name, bytes } and files
 //       [{ name, bytes }] exactly the release files, in the server's PWAD order) joined to the server.
 //       session.engine    the Engine (stop() it to leave; session.close() does both)
@@ -48,6 +50,7 @@
 //                         timeout, unknown. files (kind 'files'): { missing: [{ name, md5 }],
 //                         incompatible: [{ name, md5, yours }], extra: [{ name, md5 }] } from the
 //                         engine's own report.
+//                         heard (kind 'timeout'): whether anything came back from the server at all
 //         'exit'          { code, message }  the engine stopped by itself
 //
 // Notes
@@ -261,10 +264,11 @@ const CTS = { DISCONNECTED: 0, CONNECTING: 1, AUTHENTICATING: 2, REQUESTING: 3, 
 const NETSTATE_CLIENT = 2;
 
 export async function connect({ host, canvas, server, iwad, files = [], password = '', joinPassword = '', name = '',
-  engineOptions = {}, onEvent = () => {}, relayUrl = RELAY_URL, timeout = 20000, direct = false }) {
+  engineOptions = {}, onEvent = () => {}, relayUrl = RELAY_URL, timeout = 20000, direct = false, socket = null }) {
   // the apps (direct: true, and they have UDP: direct.js) go straight to the server; the website,
-  // and an app told otherwise, through the relay
-  const relay = direct && nativeUdp() ? new DirectSocket() : new RelaySocket(relayUrl);
+  // and an app told otherwise, through the relay (a LAN or Bluetooth game: its room's socket)
+  const relay = socket || (direct && nativeUdp() ? new DirectSocket() : new RelaySocket(relayUrl));
+  const lostText = socket ? 'The connection to the host closed.' : 'The relay connection closed.';
   const emit = (type, extra = {}) => { try { onEvent({ type, ...extra }); } catch (e) { console.error(e); } };
   await relay.open();
   emit('relay', { direct: !!relay.direct });
@@ -273,9 +277,14 @@ export async function connect({ host, canvas, server, iwad, files = [], password
   const log = [];
   let engine = null;
   const pending = [];               // datagrams that arrive before the engine is up
-  relay.onPacket = (addr, bytes) => { if (engine) engine.netDeliver(addr, bytes); else if (pending.length < 256) pending.push([addr, bytes.slice()]); };
+  let heard = false;                // (anything back from the server: a direct socket that hears nothing
+                                    // is a network that drops our UDP, and the shell tries the relay)
+  relay.onPacket = (addr, bytes) => { heard = true; if (engine) engine.netDeliver(addr, bytes); else if (pending.length < 256) pending.push([addr, bytes.slice()]); };
 
-  let done = false, everIn = false, last = -1, startedAt = Date.now(), timer = 0;
+  // (the wait for an answer counts from the engine's first try, not from before it started: on a
+  // phone, starting the engine with a big mod's files took most of the 20 s, and the join gave up
+  // as soon as it began)
+  let done = false, everIn = false, last = -1, startedAt = 0, timer = 0;
   const finish = (type, extra) => {
     if (done) return;
     done = true;
@@ -287,8 +296,8 @@ export async function connect({ host, canvas, server, iwad, files = [], password
   };
   relay.onClose = () => {
     if (done) return;
-    if (everIn) finish('disconnected', { reason: 'The relay connection closed.' });
-    else finish('failed', { kind: FAIL.RELAY, message: 'The relay connection closed.', files: null });
+    if (everIn) finish('disconnected', { reason: lostText });
+    else finish('failed', { kind: FAIL.RELAY, message: lostText, files: null });
   };
 
   const args = [...connectArgs(server, { password, joinPassword }), ...(name ? ['+name', name] : []), ...(engineOptions.args || [])];
@@ -296,7 +305,7 @@ export async function connect({ host, canvas, server, iwad, files = [], password
   const build = engineOptions.build || (server.version ? buildFor(server.version) : null) || '3.2.1';
   engine = await Engine.start({
     ...engineOptions, build, host, canvas, iwad, files, args,
-    net: { send: (addr, bytes) => relay.send(addr, bytes) },
+    net: { send: (addr, bytes) => { try { return relay.send(addr, bytes); } catch (e) { console.warn(e); return false; } } },
     onLog: (l) => { log.push(l); if (log.length > 400) log.shift(); engineOptions.onLog?.(l); },
     onExit: (code, message) => { finish(everIn ? 'disconnected' : 'failed', everIn ? { reason: message } : { kind: FAIL.UNKNOWN, message, files: null }); emit('exit', { code, message }); engineOptions.onExit?.(code, message); },
   });
@@ -308,7 +317,7 @@ export async function connect({ host, canvas, server, iwad, files = [], password
     const { net, conn } = engine.netState();
     if (net === NETSTATE_CLIENT && conn !== last) {
       last = conn;
-      if (conn === CTS.CONNECTING) emit('connecting');
+      if (conn === CTS.CONNECTING) { startedAt ||= Date.now(); emit('connecting'); }
       else if (conn === CTS.AUTHENTICATING) emit('authenticating');
       else if (conn === CTS.REQUESTING || conn === CTS.RECEIVING) { if (!everIn) emit('loading'); }
       else if (conn === CTS.ACTIVE && !everIn) { everIn = true; emit('connected'); }
@@ -323,14 +332,14 @@ export async function connect({ host, canvas, server, iwad, files = [], password
       else finish('failed', { kind, message, files: kind === FAIL.FILES ? fileReport(tail) : null });
       return;
     }
-    if (!everIn && conn === CTS.CONNECTING && Date.now() - startedAt > timeout) {
-      finish('failed', { kind: FAIL.TIMEOUT, message: 'The server did not answer.', files: null });
+    if (!everIn && conn === CTS.CONNECTING && startedAt && Date.now() - startedAt > timeout) {
+      finish('failed', { kind: FAIL.TIMEOUT, message: 'The server did not answer.', files: null, heard });
       engine.command('disconnect');
     }
   }, 100);
 
   return {
-    engine, relay, transport: relay.direct ? 'direct' : 'relay',
+    engine, relay, transport: relay.transport || (relay.direct ? 'direct' : 'relay'),
     close() {
       done = true;
       clearInterval(timer);

@@ -31,6 +31,11 @@ export const DEFAULTS = Object.freeze({
     colors: ['00 c0 00', 'c0 00 00', '30 50 ff', 'e0 c0 00'], teams: ['auto', 'auto', 'auto', 'auto'], game: 'freedm', map: 'MAP01', mode: 'dm', skill: 2,
     monsters: true, fraglimit: 20, timelimit: 10, bots: 0, botskill: 2, side: false, sound: 'all',
   },
+  // LAN and Bluetooth games: the host's settings (screens-lan.js; the password is never kept)
+  lan: {
+    name: '', max: 8, game: 'freedm', mod: 'none', map: 'MAP01', mode: 'dm', skill: 2, monsters: true,
+    fraglimit: 20, timelimit: 10, bots: 0, botskill: 2,
+  },
   lastGame: { iwad: null, episode: 0, skill: 2 },
   modExtras: {},              // a Recommended mod's optional add-ons switched on: { doommetal: true }
   modVersions: {},            // a Recommended mod's chosen release: { brutal: 'v20b' } (else its first, Latest)
@@ -68,6 +73,24 @@ function validLocal(v, d) {
   };
 }
 
+function validLan(v, d) {
+  const r = v && typeof v === 'object' ? v : {};
+  return {
+    name: typeof r.name === 'string' ? r.name.replace(/[\\"\x00-\x1f]/g, '').slice(0, 24) : d.name,
+    max: clampInt(r.max, 2, 8, d.max),
+    game: typeof r.game === 'string' && /^[\w:.-]{1,64}$/.test(r.game) ? r.game : d.game,
+    mod: typeof r.mod === 'string' && /^[a-z0-9]{1,24}$/.test(r.mod) ? r.mod : d.mod,
+    map: typeof r.map === 'string' && /^[A-Z0-9_]{1,8}$/.test(r.map) ? r.map : d.map,
+    mode: oneOf(r.mode, LOCAL_MODES, d.mode),
+    skill: clampInt(r.skill, 0, 4, d.skill),
+    monsters: bool(r.monsters, d.monsters),
+    fraglimit: clampInt(r.fraglimit, 0, 100, d.fraglimit),
+    timelimit: clampInt(r.timelimit, 0, 60, d.timelimit),
+    bots: clampInt(r.bots, 0, 8, d.bots),
+    botskill: clampInt(r.botskill, 0, 4, d.botskill),
+  };
+}
+
 export function validate(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const d = DEFAULTS, lg = r.lastGame && typeof r.lastGame === 'object' ? r.lastGame : {};
@@ -90,6 +113,7 @@ export function validate(raw) {
     padHinted: bool(r.padHinted, d.padHinted),
     local: validLocal(r.local, d.local),
     onlineSeats: clampInt(r.onlineSeats, 1, 4, d.onlineSeats),
+    lan: validLan(r.lan, d.lan),
     modVersions: Object.fromEntries(Object.entries(r.modVersions && typeof r.modVersions === 'object' ? r.modVersions : {})
       .filter(([k, v]) => /^[a-z0-9]{1,24}$/.test(k) && typeof v === 'string' && /^[a-z0-9]{1,24}$/.test(v)).slice(0, 16)),
     modExtras: Object.fromEntries(Object.entries(r.modExtras && typeof r.modExtras === 'object' ? r.modExtras : {})

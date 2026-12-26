@@ -9,6 +9,8 @@
 // zip) and latest-linux.yml (AppImage), each with the files' SHA-512, plus the
 // .blockmap files for partial downloads. client/updates.js says how they are used.
 //
+// The Bluetooth helper (native/build, when built) goes in as resources/bthelper (link.js).
+//
 // The repository is named once, in src/offline/native.js (REPO); it is read
 // from there and also written into the packaged package.json (zandronumRepo).
 //
@@ -54,9 +56,14 @@ function config(env, platform) {
     productName: 'Zandronum HTML5',
     artifactName: 'Zandronum-HTML5-${version}-${os}-${arch}.${ext}',
     directories: { output: 'dist' },
-    files: ['main.js', 'preload.js', 'updates.js', 'policy.js', 'display.js', 'icon.png', 'package.json'],
+    files: ['main.js', 'preload.js', 'updates.js', 'policy.js', 'display.js', 'link.js', 'icon.png', 'package.json'],
     extraMetadata: { zandronumRepo: `${owner}/${name}`, homepage: `https://github.com/${owner}/${name}` },
-    extraResources: [{ from: '../build/site', to: 'game', filter: ['**/*', '!sw.js'] }],
+    extraResources: [
+      { from: '../build/site', to: 'game', filter: ['**/*', '!sw.js'] },
+      // the Bluetooth helper for LAN and Bluetooth games (link.js), built for the OS at hand by
+      // `node native/build.js` (the workflow runs it; without it the app says Bluetooth is not available)
+      ...(fs.existsSync(path.join(__dirname, 'native', 'build')) ? [{ from: 'native/build', to: 'bthelper', filter: ['bt-*', '!*.obj', '!*.o', '!*.pdb'] }] : []),
+    ],
     icon,
     publish: [{ provider: 'github', owner, repo: name, releaseType: 'draft' }],
     forceCodeSigning: (platform === 'win32' && winCert) || (platform === 'darwin' && macCert),

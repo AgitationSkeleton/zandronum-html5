@@ -30,6 +30,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(UdpPlugin.class);               // (online straight to servers: UdpPlugin.java)
         registerPlugin(OrientationPlugin.class);       // (touch splitscreen's portrait: OrientationPlugin.java)
+        registerPlugin(LinkPlugin.class);              // (LAN and Bluetooth games: LinkPlugin.java, docs/LINK.md)
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();

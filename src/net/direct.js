@@ -16,8 +16,11 @@ export function nativeUdp() {
   if (!P) return null;
   return androidUdp ||= {
     async open() { return (await P.open()).id; },
-    send(id, addr, bytes) { P.send({ id, addr, data: toBase64(bytes) }).catch(() => {}); },
-    close(id) { P.close({ id }).catch(() => {}); },
+    // (send is RETURN_NONE in UdpPlugin.java: Capacitor's bridge then gives back a callback id, not a
+    // promise, so no .catch here: calling one threw a TypeError into the engine's first datagram
+    // out, and the app never joined a server)
+    send(id, addr, bytes) { try { P.send({ id, addr, data: toBase64(bytes) }); } catch { /* the engine resends */ } },
+    close(id) { try { Promise.resolve(P.close({ id })).catch(() => {}); } catch { /* closed */ } },
     onMessage(f) { P.addListener('packet', (e) => f(e.id, e.addr, fromBase64(e.data))); },
   };
 }

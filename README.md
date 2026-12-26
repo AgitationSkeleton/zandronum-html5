@@ -43,6 +43,9 @@ controls, and installs on PC and Android.
   page knows are downloaded; your own files are matched by MD5, as Zandronum servers require.
 - **The relay:** browsers can't send UDP, so the game's packets go over a WebSocket to a small
   relay (`relay/`), which talks to the servers. The apps connect straight over UDP.
+- **LAN and Bluetooth (apps):** Multiplayer > LAN or Bluetooth: host a game on your Wi-Fi or
+  for nearby devices, with any of the games and Recommended mods, or find one and join. The
+  host's app runs the Zandronum server. See [docs/LINK.md](docs/LINK.md).
 - **Splitscreen:** Multiplayer > Local multiplayer: 2 to 4 players on one screen, each with a
   gamepad or keyboard and mouse, in co-op, survival, deathmatch, team deathmatch or last man
   standing, with bots. Splitscreen players

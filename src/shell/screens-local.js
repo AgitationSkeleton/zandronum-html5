@@ -23,7 +23,7 @@ export const TEAMS = [['auto', 'Auto'], [0, 'Blue'], [1, 'Red']];
 /** The console command that takes a seat from the spectators into the game on its team. */
 export const joinCommand = (team) => (team === 0 || team === 1 ? `zh_jointeam ${team}` : 'join');
 
-const MODE_LABEL = { coop: 'Co-op', dm: 'Deathmatch', tdm: 'Team DM', survival: 'Survival', lms: 'Last Man Standing' };
+export const MODE_LABEL = { coop: 'Co-op', dm: 'Deathmatch', tdm: 'Team DM', survival: 'Survival', lms: 'Last Man Standing' };
 
 /** Why a setup cannot start, or null. */
 export function localProblem(setup) {

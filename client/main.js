@@ -9,6 +9,9 @@
 //   on its main menu (never mid-game), else it installs on quitting.
 // - No menu bar and so no browser shortcuts (Ctrl+W, Ctrl+R...): every key
 //   goes to the game. F11 toggles full screen. Links open in the browser.
+// - Local play over LAN and Bluetooth for Multiplayer's LAN and Bluetooth games (link.js,
+//   docs/LINK.md): its calls come in as link:<method>, its events go out as link-event; all of
+//   it stops when the page goes away or the app quits.
 //
 // Switches:
 //   --site=DIR             serve another folder (default: the packaged game, or
@@ -31,6 +34,7 @@ const { pathToFileURL } = require('url');
 const { updateMode, macDeveloperSigned, setupUpdates } = require('./updates');
 const { externalOk, permissionOk } = require('./policy');
 const { x11Relaunch, waylandFeatures } = require('./display');
+const { createLink, helperPath, METHODS: LINK_METHODS } = require('./link');
 
 // The repository (links out are allowed only into it): written into the packaged package.json
 // by electron-builder.js, else read from src/offline/native.js as electron-builder.js does.
@@ -131,6 +135,10 @@ function createWindow() {
     openOutside(url);
   });
   wc.on('will-attach-webview', (e) => e.preventDefault());
+  // (a local game's room lives in the page: it ends with it)
+  wc.on('did-navigate', () => link.shutdown());
+  wc.on('render-process-gone', () => link.shutdown());
+  win.on('closed', () => { link.shutdown(); win = null; });
   // web permissions: only what the game uses (client/policy.js)
   wc.session.setPermissionRequestHandler((_wc, permission, callback) => callback(permissionOk(permission)));
   wc.session.setPermissionCheckHandler((_wc, permission) => permissionOk(permission));
@@ -182,6 +190,18 @@ function checkForUpdates() {
 }
 
 ipcMain.on('app-version', (event) => { event.returnValue = app.getVersion(); });
+
+// Local play (link.js): the Bluetooth helper comes with the app (electron-builder.js), or from
+// native/build when run from the repository (node native/build.js).
+const link = createLink({
+  emit: (ev) => toPage('link-event', ev),
+  helperPath: helperPath({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, dir: __dirname }),
+  log: (s) => { if (!app.isPackaged) console.log('bthelper:', s); },
+});
+for (const m of LINK_METHODS) {
+  ipcMain.handle(`link:${m}`, (event, a) => (event.sender === win?.webContents ? link[m](a || {}) : { ok: false, error: 'not the game' }));
+}
+app.on('will-quit', () => link.shutdown());
 
 // Online straight to the game servers (src/net/direct.js): one UDP socket per game, as the desktop
 // Zandronum has, so a server sees the player's own address and no relay is needed. The page names

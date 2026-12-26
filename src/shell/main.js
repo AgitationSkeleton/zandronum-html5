@@ -506,11 +506,13 @@ function addBots(eng, n) {
  * connect): iwad and files are where the bytes are ({ bundled } / { sha1, name } / { engine }), exactly
  * the server's files, nothing of the shell's own (no Doom 1 look, no generated WADs, no rules).
  */
-app.startOnline = async (server, { iwad, files, password = '', seats = 1 }) => {
-  if (seats > 1) return startOnlineSeats(server, { iwad, files, password, seats });   // [split]
+// link: a LAN or Bluetooth game's (screens-lan.js): { socket } the room's socket to the host's
+// server (lanroom.js gameSocket), instead of the relay or the app's UDP; no Reconnect.
+app.startOnline = async (server, { iwad, files, password = '', seats = 1, viaRelay = false, link = null }) => {
+  if (seats > 1 && !link) return startOnlineSeats(server, { iwad, files, password, seats });   // [split]
   const ticket = ++app.starting;
   app.lastStart = null;                       // (never restarted with single-player arguments)
-  app.lastOnline = [server, { iwad, files, password }];     // [mobile] (Reconnect after a drop)
+  app.lastOnline = link ? null : [server, { iwad, files, password }];     // [mobile] (Reconnect after a drop)
   app.current = { iwad: { theme: 'doom' }, online: server };
   const status = { text: `Joining ${server.name}...` };
   const screen = { title: 'Multiplayer', items: () => [{ type: 'para', text: status.text, center: true },
@@ -531,7 +533,8 @@ app.startOnline = async (server, { iwad, files, password = '', seats = 1 }) => {
     const { connect } = await import('../net/online.js');
     const session = await connect({
       host, server, iwad: iw, files: fs, password, name: settings.playerName,
-      direct: useDirectUdp(),                 // [mobile] the apps: straight to the server over their own UDP
+      socket: link?.socket || null,
+      direct: !link && !viaRelay && useDirectUdp(),    // [mobile] the apps: straight to the server over their own UDP
       engineOptions: { ...touch.engineOptions(), ...mobile.engineOptions(), config: { vid_renderer: rendererFor(settings.renderer) === 'opengl' ? 1 : 0 } },
       onEvent: (e) => {
         if (ticket !== app.starting) return;
@@ -550,9 +553,18 @@ app.startOnline = async (server, { iwad, files, password = '', seats = 1 }) => {
           app.netNote = e.type === 'resuming' ? 'Connection lost: reconnecting...' : null;
           app.engine?.command?.(e.type === 'resuming' ? 'echo "Connection lost: reconnecting..."' : 'echo "Reconnected."');
         } else if (e.type === 'failed') {
+          // [mobile] the app's own UDP heard nothing back (a network that drops it): the relay instead
+          if (link) { backToTitle(e.kind === 'files' ? 'Your files differ from the host\'s.' : FAILED[e.kind] || e.message || 'Could not join the game.'); return; }
+          if (e.kind === 'timeout' && !e.heard && app.session?.transport === 'direct') {
+            try { app.session?.close(); } catch { /* gone */ }
+            app.session = null;
+            if (app.menu.screen === screen) app.menu.pop();
+            app.startOnline(server, { iwad, files, password, viaRelay: true });
+            return;
+          }
           backToTitle(FAILED[e.kind] || e.message || 'Could not join the server.', { reconnect: e.kind === 'relay' || e.kind === 'timeout' });
         } else if (e.type === 'disconnected') {
-          backToTitle(e.reason ? `Disconnected: ${e.reason}` : 'Disconnected.', { reconnect: true });
+          backToTitle(e.reason ? `Disconnected: ${e.reason}` : 'Disconnected.', { reconnect: !link });
         }
       },
     });
@@ -564,6 +576,69 @@ app.startOnline = async (server, { iwad, files, password = '', seats = 1 }) => {
     backToTitle(`Could not join: ${e.message || e}`);
   }
 };
+/**
+ * Host a LAN or Bluetooth game (screens-lan.js): Zandronum's own server in this page (src/net/local.js)
+ * with this player as its one seat, in the whole window, and the room's joiners as its peers.
+ * lan: { iwad, files (where the bytes are, as startOnline's), rules (the server's), bots, maxClients,
+ * room (lanroom.js), onStarted(session) (the server is up: the room lets everyone in) }.
+ * The same release files as the joiners load: nothing of the shell's own (no Doom 1 look).
+ */
+app.startLanHost = async (lan) => {
+  const ticket = ++app.starting;
+  app.lastStart = null;
+  app.lastOnline = null;
+  app.current = { iwad: { theme: 'doom' }, lan: true };
+  const status = { text: 'Starting the game...' };
+  const screen = { title: 'Multiplayer', items: () => [{ type: 'para', text: status.text, center: true },
+    { type: 'action', label: 'Cancel', run: () => backToTitle() }] };
+  app.menu.push(screen);
+  mobile.gameStarting();
+  if (settings.fullscreenGames && KEYBOARD_LOCK && fullscreen.supported && !fullscreen.on) { app.autoFullscreen = true; fullscreen.set(true); }
+  try {
+    app.engine?.stop();
+    app.engine = null;
+    const iw = await fileFor(lanSrc(lan.iwad));
+    const fs = await Promise.all(lan.files.map((f) => fileFor(lanSrc(f))));
+    if (ticket !== app.starting) return;
+    touch.starting(lan.files);
+    const { startLocal } = await import('../net/local.js');
+    let inGame = false;
+    const session = await startLocal({
+      iwad: iw, files: fs, serverArgs: lan.rules, maxClients: lan.maxClients, configFrom: null,
+      seats: [{ host, name: settings.playerName,
+        engine: { ...touch.engineOptions(), ...mobile.engineOptions(), persist: true, config: { vid_renderer: rendererFor(settings.renderer) === 'opengl' ? 1 : 0 } } }],
+      peers: { send: (addr, bytes) => lan.room.datagram(addr, bytes) },
+      onEvent: (e) => {
+        if (ticket !== app.starting) return;
+        if (e.type === 'seat' && e.state === 'connecting' && !inGame) {
+          status.text = 'Joining the game...';
+          if (app.menu.screen === screen) app.menu.render();
+        } else if (e.type === 'ready' && !inGame) {
+          inGame = true;
+          setState('game');
+          touch.started();
+          mobile.started();
+          app.engine?.focus?.();
+          if (app.engine) padsTo(app.engine);
+          app.engine?.command('join');       // (straight into the game, not a spectator)
+          if (lan.bots) app.lanSession?.addBots(lan.bots);
+        } else if (e.type === 'exit') {
+          backToTitle(e.who === 'server' && e.code ? `The game server stopped: ${e.message}` : null);
+        }
+      },
+    });
+    if (ticket !== app.starting) { session.close(); return; }
+    app.lanSession = session;
+    app.engine = session.engines[0];
+    lan.onStarted?.(session);
+  } catch (e) {
+    console.error(e);
+    backToTitle(`The game could not start: ${e.message || e}`);
+  }
+};
+// (startOnline's file shapes, for fileFor)
+const lanSrc = (f) => (f.engine ? f : f.bundled ? { file: f.bundled } : { sha1: f.sha1, name: f.name });
+
 const FAILED = {
   version: 'The server runs another version of Zandronum.', protocol: 'The server runs another version of Zandronum.',
   files: 'Your files differ from the server\'s.', banned: 'You are banned from this server.', full: 'The server is full.',
@@ -586,6 +661,9 @@ function engineExited(eng, code, msg) {
 
 function backToTitle(error = null, { reconnect = false } = {}) {
   if (app.session) { try { app.session.close(); } catch { /* gone */ } app.session = null; }
+  // a LAN or Bluetooth game (screens-lan.js): its server goes, and the room (hosted: everyone is told)
+  if (app.lanSession) { try { app.lanSession.close(); } catch { /* gone */ } app.lanSession = null; }
+  try { app.lanEnd?.(); } catch (e) { console.warn(e); }
   if (app.autoFullscreen && fullscreen.on) fullscreen.set(false);   // (only a full screen the game took)
   app.autoFullscreen = false;
   app.pads.stop();

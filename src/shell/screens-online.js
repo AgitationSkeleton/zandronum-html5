@@ -3,7 +3,7 @@
 // server checks (docs/research/compat.md): the IWAD as it is (or the free one Zandronum accepts in its
 // place), the server's PWADs by MD5 in its order; never the Doom 1 look or the shell's generated WADs.
 
-import { listServers, filesFor, RELAY_URL } from '../net/online.js';
+import { listServers, filesFor, RELAY_URL, BUILTIN } from '../net/online.js';
 import { md5 } from '../net/md5.js';
 import { IWADS } from './catalog.js';
 import { settings, update } from './settings.js';
@@ -29,7 +29,7 @@ const saveMd5s = () => { try { localStorage.setItem(MD5_KEY, JSON.stringify(md5s
  * The player's files a server could use: [{ name, md5, src }] where src says where the bytes are
  * ({ bundled: file } or { sha1 } in the library). Only files named like the server's are hashed.
  */
-async function haveFor(server, catalog) {
+export async function haveFor(server, catalog) {
   const want = new Set((server.pwads || []).map((p) => p.name.toLowerCase()));
   const out = IWADS.map((w) => ({ name: w.file, src: { bundled: w.file } }));
   for (const f of SHIPPED) {
@@ -49,8 +49,28 @@ async function haveFor(server, catalog) {
   return out;
 }
 
+/**
+ * A file's MD5 (LAN and Bluetooth games name every file the host loads by it): src as the shell
+ * passes files ({ engine } / { bundled } / { sha1, name }), worked out once.
+ */
+export async function md5Of(src, catalog = null) {
+  if (src.engine) return BUILTIN[src.engine.toLowerCase()] || null;
+  if (src.bundled) {
+    const bytes = await wadBytes(src.bundled), key = `b:${src.bundled}:${bytes.length}`;
+    if (!md5s[key]) { md5s[key] = md5(bytes); saveMd5s(); }
+    return md5s[key];
+  }
+  if (!md5s[src.sha1]) {
+    const e = library.entry(src.sha1);
+    const c = e && (catalog || await catalogFiles()).find((f) => f.name.toLowerCase() === e.name.toLowerCase() && f.size === e.size && f.md5);
+    md5s[src.sha1] = c ? c.md5.toLowerCase() : md5(await library.get(src.sha1));
+    saveMd5s();
+  }
+  return md5s[src.sha1];
+}
+
 // Every file the page can fetch (mods.json: mods, their releases and extras), with the mod it belongs to.
-async function catalogFiles() {
+export async function catalogFiles() {
   const list = await mods.list();
   const lw = [...await mods.limewarExtras(), ...await mods.deathmatchExtras()];
   const out = [];

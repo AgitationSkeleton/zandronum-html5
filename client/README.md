@@ -43,8 +43,9 @@ updates use), Linux AppImage + deb. The app's icon is Doomguy's face from
 when `tools/build_site.py` runs; id's art is never committed); without a built
 site it falls back to the neutral `icon.png`.
 
-`npm test` checks the update wiring and the builder configuration in plain
-Node (no Electron, no network).
+`npm test` checks the update wiring, the builder configuration and the LAN and
+Bluetooth code (`link.js`, with a fake Bluetooth helper) in plain Node (no
+Electron, no network beyond 127.0.0.1).
 
 `tools/verify/app.py` starts the built app hidden, checks the game loads and
 plays, and kills it afterwards.
@@ -114,3 +115,12 @@ server sees the player's own address and no relay is needed. Settings > App > On
 through the relay instead, as the website does (origin `app://game`, allowed by the relay and the
 mods server). The server list still comes from the relay's `/servers`. `tools/verify/app.py` joins a
 release 3.2.1 server this way with no relay running.
+
+## LAN and Bluetooth
+
+`link.js` gives the page's Multiplayer > LAN and Bluetooth games their connections (`link:*`
+messages; `preload.js` `zandronumApp.link`; docs/LINK.md): LAN with Node's `net` and `dgram`,
+Bluetooth through a small helper per OS in `native/`. `node native/build.js` builds the helper for
+the OS at hand into `native/build/` (Windows: Visual Studio's C++ tools or MinGW gcc; Linux: gcc and
+libdbus-1-dev; macOS: clang), which `electron-builder.js` ships as `resources/bthelper/`. Without
+it the app says Bluetooth is not available; LAN works either way.
