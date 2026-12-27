@@ -226,6 +226,8 @@ app.startLocal = async (setup) => {
         engine: {
           // (player 1 keeps their settings; the others start from them and save nothing)
           persist: i === 0, input: s.device === 'kbd' ? 'all' : 'pad',
+          // (a mod's own config, as in Singleplayer: Brutal Doom's keys; every seat, from player 1's files)
+          ...(setup.profile ? { profile: setup.profile } : {}),
           // (music from player 1 only: the same music out of step is noise)
           config: { vid_renderer: renderer, ...(i ? { snd_musicvolume: 0 } : {}) },
         },
@@ -606,7 +608,8 @@ app.startLanHost = async (lan) => {
     const session = await startLocal({
       iwad: iw, files: fs, serverArgs: lan.rules, maxClients: lan.maxClients, configFrom: null,
       seats: [{ host, name: settings.playerName,
-        engine: { ...touch.engineOptions(), ...mobile.engineOptions(), persist: true, config: { vid_renderer: rendererFor(settings.renderer) === 'opengl' ? 1 : 0 } } }],
+        // (a mod's own config, as in Singleplayer: Brutal Doom's keys)
+        engine: { ...touch.engineOptions(), ...mobile.engineOptions(), persist: true, profile: lan.profile || null, config: { vid_renderer: rendererFor(settings.renderer) === 'opengl' ? 1 : 0 } } }],
       peers: { send: (addr, bytes) => lan.room.datagram(addr, bytes) },
       onEvent: (e) => {
         if (ticket !== app.starting) return;

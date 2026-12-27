@@ -28,7 +28,7 @@ export const DEFAULTS = Object.freeze({
   // [split] Local multiplayer's setup (screens-local.js)
   local: {
     players: 2, devices: ['kbd', 'pad0', 'pad1', 'pad2'], names: ['Player 1', 'Player 2', 'Player 3', 'Player 4'],
-    colors: ['00 c0 00', 'c0 00 00', '30 50 ff', 'e0 c0 00'], teams: ['auto', 'auto', 'auto', 'auto'], game: 'freedm', map: 'MAP01', mode: 'dm', skill: 2,
+    colors: ['00 c0 00', 'c0 00 00', '30 50 ff', 'e0 c0 00'], teams: ['auto', 'auto', 'auto', 'auto'], game: 'freedm', mod: 'none', map: 'MAP01', mode: 'dm', skill: 2,
     monsters: true, fraglimit: 20, timelimit: 10, bots: 0, botskill: 2, side: false, sound: 'all',
   },
   // LAN and Bluetooth games: the host's settings (screens-lan.js; the password is never kept)
@@ -60,7 +60,8 @@ function validLocal(v, d) {
     teams: list(r.teams, (x) => x === 'auto' || x === 0 || x === 1, d.teams),
     colors: list(r.colors, (x) => typeof x === 'string' && /^[0-9a-f]{2} [0-9a-f]{2} [0-9a-f]{2}$/i.test(x), d.colors),
     game: typeof r.game === 'string' && /^[\w:.-]{1,64}$/.test(r.game) ? r.game : d.game,
-    map: typeof r.map === 'string' && /^[A-Z0-9]{1,8}$/.test(r.map) ? r.map : d.map,
+    mod: typeof r.mod === 'string' && /^[a-z0-9]{1,24}$/.test(r.mod) ? r.mod : d.mod,
+    map: typeof r.map === 'string' && /^[A-Z0-9_]{1,8}$/.test(r.map) ? r.map : d.map,
     mode: oneOf(r.mode, LOCAL_MODES, d.mode),
     skill: clampInt(r.skill, 0, 4, d.skill),
     monsters: bool(r.monsters, d.monsters),

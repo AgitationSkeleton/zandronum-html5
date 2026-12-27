@@ -6,6 +6,7 @@ import { settings, update, LOCAL_DEVICES, LOCAL_MODES } from './settings.js';
 import { SKILLS } from './catalog.js';
 import { GamepadInput } from '../input/gamepad.js';
 import { clone } from './theme.js';
+import { modChoice, BIG_MODS } from './modchoice.js';
 
 const P = (text, extra = {}) => ({ type: 'para', text, ...extra });
 
@@ -48,7 +49,8 @@ export function localGames(iwadGames) {
   return out;
 }
 
-export function localScreens(app, S, iwadGames) {
+export function localScreens(app, S, iwadGames, X) {
+  const mc = modChoice(X);              // (a Recommended mod over the game: Brutal Doom, D4V, the PSX Doom TC)
   const set = (patch) => update({ local: { ...settings.local, ...patch } });
   const at = (key, i, v) => { const a = [...settings.local[key]]; a[i] = v; set({ [key]: a }); };
   const padLabel = (k) => `Gamepad ${k + 1}${GamepadInput.pads().some((p) => p.index === k) ? '' : ' (none)'}`;
@@ -120,6 +122,7 @@ export function localScreens(app, S, iwadGames) {
       const game_ = [
         { type: 'choice', label: 'Game', options: games.map((x) => [x.key, x.label]), get: () => game.key,
           set: (v) => { const ng = games.find((x) => x.key === v); set({ game: v, map: ng.maps[0], mode: ng.deathmatch ? 'dm' : settings.local.mode }); } },
+        ...mc.rows(L, set, game),
         { type: 'dropdown', label: 'Map', options: game.maps.map((m) => [m, m]), get: () => (game.maps.includes(L.map) ? L.map : game.maps[0]), set: (v) => set({ map: v }) },
         { type: 'choice', label: 'Mode', options: LOCAL_MODES.map((m) => [m, MODE_LABEL[m]]), get: () => settings.local.mode, set: (v) => set({ mode: v }) },
         { type: 'choice', label: 'Skill', options: SKILLS.map((sk, i) => [i, sk[family]]), get: () => settings.local.skill, set: (v) => set({ skill: v }) },
@@ -146,11 +149,14 @@ export function localScreens(app, S, iwadGames) {
         { type: 'action', label: 'Start', run: () => {
           const problem = localProblem(settings.local);
           if (problem) return app.menu.push({ title: 'Local Multiplayer', items: [P(problem, { center: true })] });
-          app.startLocal(localStart(settings.local, game));
+          // (the mod's files, downloaded first if need be, in Singleplayer's order; its own config for player 1)
+          mc.prepare(settings.local, game, ({ files, prof }) => app.startLocal({ ...localStart(settings.local, game), game: { ...game, files }, profile: prof.profile || null }));
         } },
         { type: 'action', label: 'Back', run: () => app.menu.pop() },
       ];
-      if (L.players === 4) players.push(P('4 players need a fast computer.', { color: 'gray' }));
+      const big = mc.current(L, game) && BIG_MODS.has(mc.current(L, game).id);
+      if (big && L.players > 2) players.push(P(`${L.players} players with a big mod need a fast computer.`, { color: 'gray' }));
+      else if (L.players === 4) players.push(P('4 players need a fast computer.', { color: 'gray' }));
       return [
         { id: 'players', items: players },
         { id: 'buttons', row: true, items: buttons },

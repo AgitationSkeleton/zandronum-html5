@@ -355,9 +355,10 @@ export function screens(app) {
       ...(localAvailable() ? [{ type: 'action', label: 'Local multiplayer', run: () => app.menu.push(S.local()) }] : [])];
     return s;
   };
-  localScreens(app, S, iwadGames);
   // (hosting offers the Singleplayer games and Recommended mods: their pieces from here)
-  lanScreens(app, S, { iwadGames, modList: () => modList, modParts, ask, extraToggle, withOn, lwFor, dmFor });
+  const X = { iwadGames, modList: () => modList, modParts, ask, extraToggle, withOn, lwFor, dmFor };
+  localScreens(app, S, iwadGames, X);   // (X: Local multiplayer's Mod choice, modchoice.js)
+  lanScreens(app, S, X);
   S.server = online.server;
 
   // ---- WADs -------------------------------------------------------------------------------

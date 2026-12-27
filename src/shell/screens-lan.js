@@ -20,14 +20,13 @@ import { SKILLS } from './catalog.js';
 import { library } from '../wads/library.js';
 import { mods } from '../mods/mods.js';
 import { RELEASES } from '../offline/native.js';
+import { modChoice, BIG_MODS } from './modchoice.js';
 
 const P = (text, extra = {}) => ({ type: 'para', text, ...extra });
 const H = (label) => ({ type: 'heading', label, left: true });
 const GAP = { type: 'gap' };
 const mb = (n) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
 const KIND_NAME = { lan: 'LAN', bt: 'Bluetooth' };
-const DM_MODES = new Set(['dm', 'tdm', 'lms']);
-const BIG_MODS = new Set(['brutal', 'd4v', 'psxtc']);
 
 let password = '';      // the host's room password (never saved)
 let lan = null;         // the game this page is in: { kind, host: true, room, stop, setup } | { kind, host: false, conn }
@@ -95,15 +94,12 @@ export function lanScreens(app, S, X) {
     }
     return out;
   };
-  // The Recommended mods a game takes: Brutal Doom and D4V over anything but the shareware; the PSX
-  // Doom TC over Freedoom: Phase 2 or Doom II. (MM8BDM, a game of its own, is left to servers.)
-  const modsFor = (game) => (game.g.id === 'doom1' ? [] : X.modList().filter((m) => m.play === 'modifier'
-    || (m.play === 'title' && !m.iwad && game.key !== 'limewar' && !game.own && (m.games || []).includes(game.g.game || game.g.id))));
+  // The Recommended mods a game takes, and their rows and files (modchoice.js, shared with Local multiplayer)
+  const mc = modChoice(X);
   const current = () => {
     const games = lanGames();
     const game = games.find((x) => x.key === settings.lan.game) || games.find((x) => x.key === 'freedm') || games[0];
-    const base = modsFor(game).find((m) => m.id === settings.lan.mod) || null;
-    return { games, game, base };
+    return { games, game, base: mc.current(settings.lan, game) };
   };
 
   S.lanHost = (kind) => {
@@ -114,9 +110,6 @@ export function lanScreens(app, S, X) {
       items: () => {
         const L = settings.lan, { games, game, base } = current();
         const family = app.theme()?.name === 'doom' ? 'doom' : 'freedoom';
-        const parts = base && X.modParts(base, { levels: false });
-        const prof = parts?.prof || {};
-        const extras = [...(game.key === 'limewar' ? X.lwFor(prof) : []), ...(DM_MODES.has(L.mode) ? X.dmFor(prof) : [])];
         const items = [
           { type: 'text', label: 'Room name', max: 24, get: () => L.name || `${settings.playerName}'s game`, set: (v) => set({ name: String(v).trim() }) },
           { type: 'text', label: 'Password', max: 16, placeholder: 'None', get: () => password, set: (v) => { password = String(v).replace(/[\x00-\x1f]/g, '').slice(0, 16); } },
@@ -124,9 +117,7 @@ export function lanScreens(app, S, X) {
           GAP,
           { type: 'dropdown', label: 'Game', options: games.map((x) => [x.key, x.label]), get: () => game.key,
             set: (v) => { const ng = games.find((x) => x.key === v); set({ game: v, map: ng.maps[0], ...(ng.deathmatch ? { mode: 'dm' } : {}) }); } },
-          { type: 'choice', label: 'Mod', options: [['none', 'None'], ...modsFor(game).map((m) => [m.id, m.title])], get: () => (base ? base.id : 'none'), set: (v) => set({ mod: v }) },
-          ...(parts ? [...parts.version(), ...parts.toggles()] : []),
-          ...extras.map(X.extraToggle),
+          ...mc.rows(L, set, game),
           { type: 'dropdown', label: 'Map', options: game.maps.map((m) => [m, m]), get: () => (game.maps.includes(L.map) ? L.map : game.maps[0]), set: (v) => set({ map: v }) },
           { type: 'choice', label: 'Mode', options: LOCAL_MODES.map((m) => [m, MODE_LABEL[m]]), get: () => settings.lan.mode, set: (v) => set({ mode: v }) },
           { type: 'choice', label: 'Skill', options: SKILLS.map((sk, i) => [i, sk[family]]), get: () => settings.lan.skill, set: (v) => set({ skill: v }) },
@@ -156,24 +147,15 @@ export function lanScreens(app, S, X) {
   };
 
   // The game's files, downloaded first if need be (asked, as in Singleplayer), in load order:
-  // then({ game, base, files: [{ engine } | { bundled } | { sha1, name }] }).
+  // then({ game, base, prof, files: [{ engine } | { bundled } | { sha1, name }] }).
   function prepare(then) {
-    const { game, base } = current();
-    const dm = DM_MODES.has(settings.lan.mode);
+    const { game } = current();
     const src = (f) => (f.engine ? { engine: f.engine } : f.file ? { bundled: f.file } : { sha1: f.sha1, name: f.name });
-    // (Singleplayer's load orders: LIMEWAR, its Extras, then the mod over it; else the mod, then the
-    // player's own WAD, whose levels win; the deathmatch extras last)
-    const finish = (engine, mod, extras, prof) => X.withOn(game.key === 'limewar' ? X.lwFor(prof) : [], (lw) => X.withOn(dm ? X.dmFor(prof) : [], (dmx) => {
-      const files = game.key === 'limewar' ? [...engine, ...game.files, ...lw, ...mod, ...extras, ...dmx] : [...engine, ...mod, ...extras, ...game.files, ...dmx];
-      then({ game, base, files: files.map(src) });
-    }));
-    if (!base) return finish([], [], [], {});
-    const p = X.modParts(base, { levels: false });
-    return p.have(() => p.withExtras((f) => finish(f.engine, f.mod, f.extras, p.prof)));
+    mc.prepare(settings.lan, game, ({ base, files, prof }) => then({ game, base, prof, files: files.map(src) }));
   }
 
   function host(kind, st) {
-    prepare(async ({ game, base, files }) => {
+    prepare(async ({ game, base, files, prof }) => {
       st.busy = true; st.status = ''; render();
       try {
         const L = settings.lan;
@@ -200,7 +182,7 @@ export function lanScreens(app, S, X) {
           onDatagram: (addr, bytes) => app.lanSession?.deliver(addr, bytes),
         })));
         endLan();
-        lan = { kind, host: true, room, stop, chat, setup: { iwad, files, rules, bots: L.bots, maxClients: Math.min(64, L.max + 8) } };
+        lan = { kind, host: true, room, stop, chat, setup: { iwad, files, rules, bots: L.bots, maxClients: Math.min(64, L.max + 8), profile: prof?.profile || null } };
         app.lanEnd = endLan;
         st.busy = false;
         app.menu.push(S.lanLobby());
