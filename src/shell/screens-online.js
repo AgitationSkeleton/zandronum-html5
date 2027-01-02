@@ -18,7 +18,9 @@ const GAP = { type: 'gap' };
 const mb = (n) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
 
 // The page's own PWADs (shipped with it) that servers may run.
-const SHIPPED = ['limewar_zandro_v1.wad', 'limewar_extras_v2.pk3'];
+// (doom1.wad: an IWAD, and also the file a LAN game or room loads over Freedoom: Phase 1 when the
+// shareware is played with a mod, modchoice.js)
+const SHIPPED = ['limewar_zandro_v1.wad', 'limewar_extras_v2.pk3', 'doom1.wad'];
 
 // MD5s of the player's files, worked out once (servers name PWADs by MD5).
 const MD5_KEY = 'zandronum-html5:md5';

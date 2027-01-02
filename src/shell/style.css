@@ -78,6 +78,8 @@ body.menu-open.ready #menu { opacity: 1; pointer-events: auto; }
 #menu .item .val { display: flex; gap: calc(var(--s) * 6px); align-items: center; justify-content: flex-end; position: relative;
   min-width: 0; overflow: hidden; margin-left: calc(var(--s) * 6px); }
 #menu .item .val canvas { flex: 0 0 auto; }
+/* a value too wide for its row, on two or three lines (menu.js fitValues) */
+#menu .item .val .vlines { display: grid; justify-items: end; gap: calc(var(--s) * 1px); padding: calc(var(--s) * 1px) 0; }
 #menu .item .val input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: text; }
 #menu .item .slot { min-width: calc(var(--s) * 36px); display: flex; justify-content: flex-end; }
 #menu .item .slot:hover canvas { filter: brightness(1.3); }
@@ -130,6 +132,8 @@ body:not([data-state="title"]) #update-notice { display: none; }
 .dpopup .opts { overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; scrollbar-color: #6a6a6a transparent;
   touch-action: pan-y; }
 .dpopup .opt { padding: calc(var(--s) * 1px) calc(var(--s) * 3px); cursor: pointer; display: flex; white-space: nowrap; }
+.dpopup .ohead { padding: calc(var(--s) * 3px) calc(var(--s) * 3px) calc(var(--s) * 1px); display: flex; white-space: nowrap; }
+.dpopup .ohead:first-child { padding-top: calc(var(--s) * 1px); }
 .dpopup .opt.sel { background: rgba(255, 255, 255, .12); box-shadow: inset calc(var(--s) * 1px) 0 0 #f0c040; }
 
 /* ---- panels: several boxes on one screen (the online lobby) --------------- */
@@ -148,7 +152,8 @@ body:not([data-state="title"]) #update-notice { display: none; }
 #menu .panel .item.wide { grid-template-columns: calc(var(--s) * 9px) auto 1fr; }
 #menu .panel.row .para { flex-basis: 100%; }
 
-#menu .layout-lobby3 { grid-template-columns: calc(var(--s) * 204px) calc(var(--s) * 158px) calc(var(--s) * 204px);
+/* (the settings the widest: a game's or mod's whole title and a level's name fit, menu.js wraps the rest) */
+#menu .layout-lobby3 { grid-template-columns: calc(var(--s) * 192px) calc(var(--s) * 146px) calc(var(--s) * 228px);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: "players map settings" "players room settings" "chat room settings" "buttons buttons settings";
   flex: 1 1 0; height: auto; min-height: 0; overflow: hidden; }
@@ -162,10 +167,23 @@ body:not([data-state="title"]) #update-notice { display: none; }
   grid-template-areas: "players" "buttons" "chat" "map" "room" "settings"; }
 #menu .layout-lobby2 .panel .items, #menu .layout-lobby1 .panel .items { overflow: visible; }
 /* Local multiplayer's setup: the lobby's players and game boxes, cut back (screens-local.js) */
-#menu .layout-local2 { width: min(96vw, calc(var(--s) * 420px)); grid-template-columns: 1fr 1fr; align-items: start;
+/* (the game box the wider: whole game, mod and level names) */
+#menu .layout-local2 { width: min(96vw, calc(var(--s) * 470px)); grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start;
   grid-template-areas: "players settings" "buttons settings"; }
 #menu .layout-local1 { width: 100%; grid-template-columns: 1fr; grid-template-areas: "players" "settings" "buttons"; }
 #menu .layout-local2 .panel .items, #menu .layout-local1 .panel .items { overflow: visible; }
+/* the room's Rules (lobby/rooms.js): a box per category, two columns; a phone one category at a time */
+#menu .layout-rules2 { grid-template-columns: auto auto; align-items: start; justify-content: center;
+  grid-template-areas: "items players" "game players" "game monsters" "buttons buttons"; }
+#menu .layout-rules1 { grid-template-columns: minmax(0, calc(var(--s) * 240px)); justify-content: center; grid-template-areas: "buttons" "page"; }
+#menu .layout-rules2 .panel .items, #menu .layout-rules1 .panel .items { overflow: visible; }
+#menu .layout-rules2 .panel .item { min-height: calc(var(--s) * 9px); }
+#menu .layout-rules1 .panel .item { min-height: calc(var(--s) * 8px); }
+#menu .layout-rules2 [data-panel="rules-items"] { grid-area: items; }
+#menu .layout-rules2 [data-panel="rules-monsters"] { grid-area: monsters; }
+#menu .layout-rules2 [data-panel="rules-players"] { grid-area: players; }
+#menu .layout-rules2 [data-panel="rules-game"] { grid-area: game; }
+#menu .layout-rules1 [data-panel^="rules-"] { grid-area: page; }
 #menu [data-panel="players"] { grid-area: players; }
 #menu [data-panel="chat"] { grid-area: chat; }
 #menu [data-panel="map"] { grid-area: map; }

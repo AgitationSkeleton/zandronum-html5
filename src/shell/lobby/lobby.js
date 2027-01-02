@@ -19,7 +19,8 @@ export const ACCESS = [['public', 'Public'], ['password', 'Password'], ['invite'
 
 /**
  * L: the rooms' state and actions (rooms.js): app, conn (netroom.js), ui, settingItems(), start(),
- * startProblem(), ready(on), joinGame(), joinLabel(), leave(), copyLink(), kick(member)
+ * startProblem(), ready(on), joinGame(), joinLabel(), leave(), copyLink(), kick(member),
+ * mapLabel(settings) (the level by name: "MAP01 - Entryway")
  */
 export function lobbyScreen(L) {
   const { app, ui } = L;
@@ -32,7 +33,7 @@ export function lobbyScreen(L) {
     return { name: 'lobby1', S: 2 };
   };
   const innerOf = (lay, id) => {
-    if (lay.name === 'lobby3') return { players: 196, chat: 196, map: 150, room: 150, settings: 196, buttons: 360 }[id];
+    if (lay.name === 'lobby3') return { players: 174, chat: 174, map: 128, room: 128, settings: 210, buttons: 360 }[id];   // (the columns less the boxes' frames and padding)
     if (lay.name === 'lobby2') return Math.floor((innerWidth / lay.S - 60) / 2) - 4;
     return Math.floor(innerWidth / lay.S) - 34;
   };
@@ -133,7 +134,7 @@ export function lobbyScreen(L) {
     const s = room.settings;
     const rules = rulesLine(s);
     return [
-      { type: 'para', text: s.map, color: 'gold', center: true },
+      { type: 'para', text: L.mapLabel ? L.mapLabel(s) : s.map, color: 'gold', center: true },
       { type: 'para', text: [s.title, s.modTitle].filter(Boolean).join(' + '), center: true },
       { type: 'para', text: `${MODE_NAME[s.mode] || s.mode}${room.inGame ? ', in game' : ''}`, color: 'gray', center: true },
       ...(rules ? [{ type: 'para', text: rules, color: 'gray', center: true }] : []),

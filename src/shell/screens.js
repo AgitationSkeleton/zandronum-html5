@@ -13,7 +13,8 @@ import { lanScreens } from './screens-lan.js';
 import { roomScreens } from './lobby/rooms.js';
 import { rendererFor } from '../engine/gpu.js';
 import { downloadNotes, refreshStorage } from './mobile.js';
-import { modMaps } from './modchoice.js';
+import { modMaps, modNames } from './modchoice.js';
+import { mapLabel } from './mapnames.js';
 
 const P = (text, extra = {}) => ({ type: 'para', text, ...extra });
 const H = (label) => ({ type: 'heading', label, left: true });
@@ -241,7 +242,9 @@ export function screens(app) {
   const release = (m) => {
     if (!m.versions) return m;
     const v = m.versions.find((x) => x.id === settings.modVersions[m.id]) || m.versions[0];
-    return { ...m, id: v === m.versions[0] ? m.id : `${m.id}${v.id}`, files: v.files, version: v.version, profile: v.profile, classes: v.classes };
+    // (a release's own levels and names: Brutal Doom v21's Brutal Deathmatch, Brutal Doom 64's names)
+    return { ...m, id: v === m.versions[0] ? m.id : `${m.id}${v.id}`, files: v.files, version: v.version, profile: v.profile, classes: v.classes,
+      maps: v.maps || m.maps, addMaps: v.addMaps || m.addMaps, mapNames: v.mapNames || m.mapNames };
   };
   // A mod's chosen release, its own config, and its optional add-ons (S.mod, S.wotd). levels: false
   // leaves out the add-ons with levels of their own (PSX Doom Maps: the Wad of the Day has its own).
@@ -318,8 +321,9 @@ export function screens(app) {
     items: () => {
       const maps = modMaps(m, 'dm') || [];
       const map = maps.includes(dmMap[m.id]) ? dmMap[m.id] : maps[0];
+      const names = modNames(m, modList.find((x) => x.id === prof.mod));
       return [
-        { type: 'dropdown', label: 'Map', options: maps.map((x) => [x, x]), get: () => map, set: (v) => { dmMap[m.id] = v; app.menu.render(); } },
+        { type: 'dropdown', label: 'Map', options: maps.map((x) => [x, mapLabel(x, names)]), get: () => map, set: (v) => { dmMap[m.id] = v; app.menu.render(); } },
         { type: 'action', label: 'Play', run: () => withOn(dmFor(extra), (more) => app.startGame(g, { files: [...files, ...more], map, bots: 3, skill: 2,
           bareIwad: !!m.bareIwad, keepIwad: m.keepIwad, ...extra })) },
         ...dmFor(extra).map(extraToggle),
@@ -379,6 +383,7 @@ export function screens(app) {
   };
   // (hosting offers the Singleplayer games and Recommended mods: their pieces from here)
   const X = { iwadGames, modList: () => modList, modParts, ask, extraToggle, withOn, lwFor, dmFor };
+  app.X = X;                           // (tests: the setups' pieces)
   localScreens(app, S, iwadGames, X);   // (X: Local multiplayer's Mod choice, modchoice.js)
   lanScreens(app, S, X);
   roomScreens(app, S, X);      // (online rooms: the same games and mods as LAN hosting)

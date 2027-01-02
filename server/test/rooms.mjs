@@ -151,6 +151,13 @@ try {
   ok(await ann.until(() => ann.room.settings.mod === 'bd64' && /^64DM/i.test(ann.room.settings.map)), 'Brutal Doom 64 in deathmatch: only its deathmatch levels', ann.room.settings.map);
   ann.send({ type: 'settings', settings: { mode: 'cooperative', map: '64DM01' } });
   ok(await ann.until(() => ann.room.settings.mode === 'cooperative' && !/^64DM|TITLEMAP/i.test(ann.room.settings.map)), 'and in co-op its campaign', ann.room.settings.map);
+  // the PSX Doom TC: its levels go to MAP90, in deathmatch too (it has no deathmatch set); nothing past them
+  ann.send({ type: 'settings', settings: { mod: 'psxtc', mode: 'deathmatch', map: 'MAP61' } });
+  ok(await ann.until(() => ann.room.settings.mod === 'psxtc' && ann.room.settings.map === 'MAP61'), 'the PSX Doom TC: MAP61 (past MAP32), in deathmatch too', ann.room.settings.map);
+  ann.send({ type: 'settings', settings: { map: 'MAP95' } });
+  ok(await ann.until(() => ann.room.settings.map === 'MAP01'), '...but no level it lacks (MAP95)', ann.room.settings.map);
+  ann.send({ type: 'settings', settings: { mod: 'brutal', mode: 'deathmatch', map: 'BDM04' } });
+  ok(await ann.until(() => ann.room.settings.mod === 'brutal' && ann.room.settings.map === 'BDM04'), "Brutal Doom's own deathmatch levels (BDM04)", ann.room.settings.map);
   ann.send({ type: 'settings', settings: { mod: 'none', game: 'freedm', title: 'FreeDM', mode: 'deathmatch', map: 'MAP01', bots: 0, maxPlayers: 8 } });
   await ann.until(() => ann.room.settings.mod === 'none' && ann.room.settings.map === 'MAP01');
   bob.send({ type: 'ready', ready: true });
@@ -180,8 +187,14 @@ try {
   ok(await ann.until(() => ann.got.some((m) => m.type === 'error' && m.reason === 'files')) && !ann.room.inGame, "a file of the host's own is refused");
   ann.send({ type: 'start', files: { ...FILES, pwads: [{ name: 'brutalv21.pk3', md5: 'ff'.repeat(16), s: 'c' }] } });
   ok(await ann.until(() => ann.got.filter((m) => m.type === 'error' && m.reason === 'files').length === 2), 'a catalogue file with the wrong MD5 is refused');
-  ann.send({ type: 'start', files: FILES });
-  ok(await ann.until(() => ann.got.some((m) => m.type === 'error' && m.reason === 'not ready')), 'everyone ready first (readyUp)');
+  // the shareware with a mod: Freedoom: Phase 1, the page's doom1.wad over it, then the mod (only the real doom1.wad)
+  const SHAREWARE = { iwad: { name: 'freedoom1.wad', s: 'b' }, pwads: [{ name: 'doom1.wad', md5: 'f0cefca49926d00903cf57551d901abe', s: 'b' },
+    { name: 'brutalv21.pk3', md5: '8f857cd9272ac60d7a3a3579ca771ef5', s: 'c', id: 'brutal' }], title: 'Doom Shareware', mode: 'cooperative', map: 'E1M1' };
+  ann.send({ type: 'start', files: { ...SHAREWARE, pwads: [{ ...SHAREWARE.pwads[0], md5: 'ee'.repeat(16) }, SHAREWARE.pwads[1]] } });
+  ok(await ann.until(() => ann.got.filter((m) => m.type === 'error' && m.reason === 'files').length === 3), 'a doom1.wad that is not the page\'s is refused');
+  ann.send({ type: 'start', files: SHAREWARE });
+  ok(await ann.until(() => ann.got.some((m) => m.type === 'error' && m.reason === 'not ready')) && ann.got.filter((m) => m.type === 'error' && m.reason === 'files').length === 3,
+    "the shareware's files with a mod pass (Freedoom: Phase 1, doom1.wad, the mod); everyone ready first (readyUp)");
   bob.packets.length = 0;
   ann.bin([bob.peer, 1, 2, 3]);
   await sleep(200);

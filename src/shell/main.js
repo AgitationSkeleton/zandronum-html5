@@ -207,7 +207,10 @@ app.startLocal = async (setup) => {
     app.engine = null;
     const g = setup.game.g;
     // (the same bytes for the server and every seat: the Doom 1 look is fine, nothing leaves the page)
-    const iwad = settings.doom1Overlay && OVERLAY_GAMES.includes(g.id) ? await overlayIwad(g) : await fileFor(g);
+    // (the shareware with a mod: Freedoom: Phase 1 without its DEHACKED, as in Singleplayer, whose texts
+    // would rename the shareware's levels; doom1.wad is the first of the files)
+    const iwad = setup.game.overShareware ? await noDehacked(g.file)
+      : settings.doom1Overlay && OVERLAY_GAMES.includes(g.id) ? await overlayIwad(g) : await fileFor(g);
     const files = await Promise.all(setup.game.files.map(fileFor));
     if (ticket !== app.starting) return;
     const n = setup.seats.length;

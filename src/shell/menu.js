@@ -14,7 +14,8 @@
 //   { type:'check',  label, get(), set(v) }        a tick box (same keys as a toggle)
 //   { type:'choice', label, options:[[value,label]...], get(), set(v) }
 //   { type:'slider', label, min, max, get(), set(v) }
-//   { type:'dropdown', label, options:[[value,label]...], get(), set(v), short?(value, option) }
+//   { type:'dropdown', label, options:[[value,label,{ head }?]...], get(), set(v), short?(value, option) }
+//                    (head: a heading over that option in the open list, starting a group)
 //                    (short: a shorter text for the closed row; the list shows the full labels)
 //                    (Enter, a click or a tap opens the list; Left/Right step through it)
 //   { type:'text',   label, get(), set(v), max?, submit?(v), wide?, placeholder?, live? }
@@ -619,8 +620,9 @@ export class Menu {
   }
 
   /**
-   * A closed choice whose value is wider than the room it has is cut at the end with "..."
-   * (never clipped mid-word on the left).
+   * A closed choice whose value is wider than the room it has goes onto two or three lines at its
+   * spaces; only if even that does not fit is it cut at the end with "..." (never clipped mid-word
+   * on the left).
    */
   fitValues(scope, t, S) {
     // a label too long for its row (e.g. "Rocket launcher / chainsaw" beside three bindings)
@@ -650,10 +652,41 @@ export class Menu {
       if (used <= val.clientWidth + 1) continue;
       const other = used - c.getBoundingClientRect().width;
       const room = (val.clientWidth - other) / snapScale(S);
-      // cut at the last whole word that fits (letters only if not even one word does)
       const text = c.dataset.text;
-      const fits = (str) => t.smallText(str + '...').width <= room;
       const words = text.split(' ');
+      // onto two or three lines at the spaces (a level's name, a long game or mod title), the row taller;
+      // cut only if even that does not fit
+      const lines = [];
+      // (a word wider than the room, a file name like MY_LONG_MEGAWAD: broken after a _ - or ., else anywhere)
+      // (a piece that goes on from the one before it, glue, joins it without a space)
+      const pieces = words.flatMap((w) => {
+        const out = [];
+        while (t.smallText(w).width > room && w.length > 1) {
+          let n = w.length - 1;
+          while (n > 1 && t.smallText(w.slice(0, n)).width > room) n--;
+          const soft = Math.max(w.lastIndexOf('_', n - 1), w.lastIndexOf('-', n - 1), w.lastIndexOf('.', n - 1));
+          if (soft > 0) n = soft + 1;
+          out.push({ s: w.slice(0, n), glue: out.length > 0 });
+          w = w.slice(n);
+        }
+        return [...out, { s: w, glue: out.length > 0 }];
+      });
+      for (const { s, glue } of pieces) {
+        const last = lines.length ? lines[lines.length - 1] : null;
+        const joined = last !== null && last + (glue ? '' : ' ') + s;
+        if (last !== null && t.smallText(joined).width <= room) lines[lines.length - 1] = joined;
+        else lines.push(s);
+      }
+      if (lines.length <= 3 && lines.every((l) => t.smallText(l).width <= room)) {
+        const box = document.createElement('span');
+        box.className = c.className + ' vlines';
+        box.dataset.text = text;
+        for (const l of lines) box.append(clone(t.smallText(l, { color: c.dataset.color || C.value }), S));
+        c.replaceWith(box);
+        continue;
+      }
+      // cut at the last whole word that fits (letters only if not even one word does)
+      const fits = (str) => t.smallText(str + '...').width <= room;
       let shown = '';
       for (let k = words.length - 1; k > 0 && !shown; k--) if (fits(words.slice(0, k).join(' '))) shown = words.slice(0, k).join(' ');
       if (!shown) {
@@ -685,6 +718,13 @@ export class Menu {
     list.className = 'opts';
     list.setAttribute('role', 'listbox');
     it.options.forEach((opt, o) => {
+      // (an option may start a group: a heading over it, not a choice; e.g. a mod's episodes)
+      if (opt[2]?.head) {
+        const h = document.createElement('div');
+        h.className = 'ohead';
+        h.append(clone(t.smallText(String(opt[2].head).toUpperCase(), { color: C.head }), S));
+        list.append(h);
+      }
       const row = document.createElement('div');
       row.className = 'opt';
       row.dataset.o = o;

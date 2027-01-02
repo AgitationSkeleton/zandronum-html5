@@ -29,7 +29,7 @@ export function hostGames(X, { own = true } = {}) {
     const base = fits.find((g) => g.sha1 && g.game === (exmy ? 'doom' : 'doom2')) || fits.find((g) => g.id === (exmy ? 'freedoom1' : 'freedoom2')) || fits[0];
     if (!base) continue;
     const maps = e.maps?.length ? playable([...e.maps].sort()) : localGames([base])[0].maps;      // (never a TITLEMAP)
-    out.push({ key: 'own:' + e.sha1, label: e.title.slice(0, 28), g: base, files: [{ sha1: e.sha1, name: e.name }], maps, own: true, deathmatch: false });
+    out.push({ key: 'own:' + e.sha1, label: e.title, g: base, files: [{ sha1: e.sha1, name: e.name }], maps, own: true, deathmatch: false });
   }
   return out;
 }

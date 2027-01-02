@@ -17,7 +17,8 @@ import { SERVER_ADDR } from '../../net/local.js';
 import { settings } from '../settings.js';
 import { SKILLS } from '../catalog.js';
 import { clone } from '../theme.js';
-import { modChoice, BIG_MODS } from '../modchoice.js';
+import { modChoice, BIG_MODS, modMaps, modNames, namesFor } from '../modchoice.js';
+import { mapLabel } from '../mapnames.js';
 import { localAvailable } from '../screens-local.js';
 import { hostGames, describeFiles, fileSources, fileCheck } from './gamefiles.js';
 import { lobbyScreen, ACCESS } from './lobby.js';
@@ -40,6 +41,14 @@ export function roomScreens(app, S, X) {
   const inLobby = () => !!app.menu.screen?.roomLobby;
   const games = () => hostGames(X, { own: false });
   const gameOf = () => { const g = games(); return g.find((x) => x.key === draft.key) || g.find((x) => x.key === 'freedm') || g[0]; };
+  // a room's level by name ("MAP61 - Attack"), for everyone: the mod's names, else the game's (a
+  // player's own Doom or Doom II by the map's format when this page lacks it)
+  const roomMapLabel = (s) => {
+    const base = X.modList().find((m) => m.id === s.mod) || null;
+    const own = base && modMaps(base, choiceMode(s.mode));
+    const names = { ...(own ? {} : namesFor(s.game, games().find((x) => x.key === s.game)?.g, s.map) || {}), ...modNames(base) };
+    return mapLabel(s.map, names);
+  };
 
   // (the page going: a room hosted here would wait for its host, so everyone is told at once)
   addEventListener('pagehide', (e) => { if (cur && !e.persisted) cur.conn.leave(); });
@@ -193,16 +202,17 @@ export function roomScreens(app, S, X) {
     if (startProblem(c) || ui.playing) return;
     const game = gameOf();
     const L = { ...draft, mode: choiceMode(draft.mode) };
-    mc.prepare(L, game, async ({ base, files, prof }) => {
+    // (game: the one to start; the shareware with a mod is Freedoom: Phase 1 with doom1.wad over it)
+    mc.prepare(L, game, async ({ base, files, prof, game: g }) => {
       if (cur !== c) return;
       const s = roomSettings(X, game, mc);
       sync(c, true);
       let desc;
-      try { desc = await describeFiles(game, base, files, X, { mode: s.mode, map: s.map }); } catch (e) { ui.status = e.message || String(e); render(); return; }
+      try { desc = await describeFiles(g, base, files, X, { mode: s.mode, map: s.map }); } catch (e) { ui.status = e.message || String(e); render(); return; }
       ui.status = '';
       ui.playing = true;
       conn.onDatagram = (addr, bytes) => app.lanSession?.deliver(addr, bytes);
-      const iwad = game.g.sha1 ? { sha1: game.g.sha1, name: game.g.file } : { bundled: game.g.file };
+      const iwad = g.g.sha1 ? { sha1: g.g.sha1, name: g.g.file } : { bundled: g.g.file };
       const bots = Math.max(0, Math.min(s.bots, s.maxPlayers - conn.room.members.filter((m) => m.connected).length));
       app.startLanHost({
         iwad, files: fileSources(files), rules: [...roomRules(s), '+sv_hostname', conn.room.name], bots,
@@ -254,7 +264,7 @@ export function roomScreens(app, S, X) {
         set({ key: v, map: ng.maps[0], ...(ng.deathmatch && !isDm(draft.mode) ? { mode: 'deathmatch' } : {}) });
       }),
       ...mc.rows(L, (p) => set(p), game).map((it) => (it.type === 'choice' ? { ...it, type: 'dropdown', set: (v) => { it.set(v); sync(c); } } : it.type === 'toggle' ? { ...it, set: (v) => { it.set(v); sync(c); } } : it)),
-      dd('Map', maps.map((m) => [m, m]), () => (maps.includes(draft.map) ? draft.map : maps[0]), (v) => set({ map: v })),
+      dd('Map', mc.mapOptions(L, game), () => (maps.includes(draft.map) ? draft.map : maps[0]), (v) => set({ map: v })),
       dd('Mode', MODES.map((m) => [m, MODE_NAME[m]]), () => draft.mode, (v) => set({ mode: v })),
       dd('Skill', SKILLS.map((sk, i) => [i, sk[family]]), () => draft.skill, (v) => set({ skill: v })),
     ];
@@ -299,7 +309,7 @@ export function roomScreens(app, S, X) {
     const s = room.settings;
     const ro = (label, text) => ({ type: 'dropdown', label, options: [[0, String(text)]], get: () => 0, set() {}, readonly: true });
     const lim = LIMITS(s.mode);
-    const items = [ro('Game', s.title), ro('Mod', s.modTitle || 'None'), ro('Map', s.map), ro('Mode', MODE_NAME[s.mode] || s.mode),
+    const items = [ro('Game', s.title), ro('Mod', s.modTitle || 'None'), ro('Map', roomMapLabel(s)), ro('Mode', MODE_NAME[s.mode] || s.mode),
       ro('Skill', (SKILLS[s.skill] || SKILLS[2]).doom)];
     if (lim.fraglimit) items.push(ro('Frag limit', s.fraglimit || 'None'));
     items.push(ro('Time limit', s.timelimit ? `${s.timelimit} min` : 'None'));
@@ -314,18 +324,36 @@ export function roomScreens(app, S, X) {
     return items;
   }
 
-  // every rule a host may switch, by section (dmflags and friends)
+  // Every rule a host may switch (dmflags and friends), on one screen by category: a box per category
+  // in two columns (Items and Game, Players and Monsters); on a phone one category at a time, picked
+  // at the top (Left / Right, or a tap), each fitting the screen.
+  const rulesLayout = () => {
+    const S = Math.floor(Math.min(innerWidth / 470, innerHeight / 290));
+    return S >= 2 ? { name: 'rules2', S: Math.min(4, S) } : { name: 'rules1', S: 2 };
+  };
+  let rulesPage = RULES[0][0];
   const rulesScreen = (c) => ({
     title: 'Rules',
-    items: () => RULES.flatMap(([head, list]) => [{ type: 'heading', label: head, left: true },
-      ...list.map(([k, label]) => ({ type: 'toggle', label, get: () => !!draft.flags[k], set: (v) => { setDraft({ flags: { ...draft.flags, [k]: v } }); if (cur === c) sync(c); } }))]),
+    layout: () => rulesLayout().name,
+    scale: () => rulesLayout().S,
+    panels: () => {
+      const toggle = ([k, label]) => ({ type: 'toggle', label, get: () => !!draft.flags[k], set: (v) => { setDraft({ flags: { ...draft.flags, [k]: v } }); if (cur === c) sync(c); } });
+      const box = ([head, list]) => ({ id: 'rules-' + head.toLowerCase(), title: head, items: list.map(toggle) });
+      // (the menu adds Back to the button row)
+      if (rulesLayout().name === 'rules2') return [...RULES.map(box), { id: 'buttons', row: true, items: [] }];
+      const page = RULES.find(([head]) => head === rulesPage) || RULES[0];
+      return [
+        { id: 'buttons', row: true, items: [{ type: 'choice', label: 'Rules', options: RULES.map(([head]) => [head, head]), get: () => page[0], set: (v) => { rulesPage = v; render(); } }] },
+        box(page),
+      ];
+    },
   });
 
   // one lobby screen per room (its actions bound to it)
   function lobby(c) {
     return lobbyScreen({
       app, get conn() { return c.conn; }, ui: c.ui,
-      settingItems: (room) => settingItems(c, room),
+      settingItems: (room) => settingItems(c, room), mapLabel: roomMapLabel,
       start: () => start(c), startProblem: () => startProblem(c),
       ready: (on) => c.conn.ready(on), joinGame: () => joinGame(c), joinLabel: () => joinLabel(c),
       leave: () => leave(), copyLink: () => copyLink(c), kick: (m) => kick(c, m),

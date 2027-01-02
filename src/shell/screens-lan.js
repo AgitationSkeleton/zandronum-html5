@@ -104,7 +104,7 @@ export function lanScreens(app, S, X) {
           { type: 'dropdown', label: 'Game', options: games.map((x) => [x.key, x.label]), get: () => game.key,
             set: (v) => { const ng = games.find((x) => x.key === v); set({ game: v, map: ng.maps[0], ...(ng.deathmatch ? { mode: 'dm' } : {}) }); } },
           ...mc.rows(L, set, game),
-          { type: 'dropdown', label: 'Map', options: gm.maps.map((m) => [m, m]), get: () => (gm.maps.includes(L.map) ? L.map : gm.maps[0]), set: (v) => set({ map: v }) },
+          { type: 'dropdown', label: 'Map', options: mc.mapOptions(L, game), get: () => (gm.maps.includes(L.map) ? L.map : gm.maps[0]), set: (v) => set({ map: v }) },
           { type: 'choice', label: 'Mode', options: LOCAL_MODES.map((m) => [m, MODE_LABEL[m]]), get: () => settings.lan.mode, set: (v) => set({ mode: v }) },
           { type: 'choice', label: 'Skill', options: SKILLS.map((sk, i) => [i, sk[family]]), get: () => settings.lan.skill, set: (v) => set({ skill: v }) },
           { type: 'toggle', label: 'Monsters', get: () => settings.lan.monsters, set: (v) => set({ monsters: v }) },
@@ -136,8 +136,9 @@ export function lanScreens(app, S, X) {
   // then({ game, base, prof, files: [{ engine } | { bundled } | { sha1, name }] }).
   function prepare(then) {
     const { game } = current();
-    // (game.maps: the levels offered, a mod's own where it has them: the map is checked against them)
-    mc.prepare(settings.lan, game, ({ base, files, prof }) => then({ game: mc.withMaps(settings.lan, game), base, prof, files: fileSources(files) }));
+    // (game.maps: the levels offered, a mod's own where it has them: the map is checked against them;
+    // the shareware with a mod: Freedoom: Phase 1 with doom1.wad over it, the files every joiner loads)
+    mc.prepare(settings.lan, game, ({ base, files, prof, game: g }) => then({ game: mc.withMaps(settings.lan, g), base, prof, files: fileSources(files) }));
   }
 
   function host(kind, st) {

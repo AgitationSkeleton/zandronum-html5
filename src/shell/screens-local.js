@@ -7,6 +7,7 @@ import { SKILLS } from './catalog.js';
 import { GamepadInput } from '../input/gamepad.js';
 import { clone } from './theme.js';
 import { modChoice, BIG_MODS } from './modchoice.js';
+import { LIMEWAR_MAPS } from './mapnames.js';
 
 const P = (text, extra = {}) => ({ type: 'para', text, ...extra });
 
@@ -45,7 +46,7 @@ export function localGames(iwadGames) {
   const out = iwadGames.filter((g) => !['heretic', 'hexen'].includes(g.game)).map((g) => ({ key: g.id, label: g.title, g, files: [], maps: maps(g), deathmatch: !!g.skirmish }));
   const freedm = iwadGames.find((g) => g.id === 'freedm');
   if (freedm) out.push({ key: 'limewar', label: 'LIMEWAR  by Vio', g: freedm, files: [{ file: 'limewar_zandro_v1.wad' }],
-    maps: Array.from({ length: 9 }, (_, i) => `LIME0${i + 1}`), deathmatch: true });
+    maps: LIMEWAR_MAPS, deathmatch: true });      // (every level it has: LIME01-LIME11, LIME31, LIME33, LIME34)
   return out;
 }
 
@@ -63,6 +64,13 @@ export function localScreens(app, S, iwadGames, X) {
   const layoutOf = () => {
     const s = Math.floor(Math.min(innerWidth / 440, innerHeight / 230));
     return innerWidth >= 720 ? { name: 'local2', S: Math.max(2, Math.min(4, s)) } : { name: 'local1', S: 2 };
+  };
+  // the boxes' widths inside their frames, in Doom pixels, for wrapping the notes (style.css .layout-local2:
+  // min(96vw, 470) wide, the players 1 part and the game 1.25, frames and padding 2 x 9)
+  const innerOf = (lay, id) => {
+    if (lay.name !== 'local2') return undefined;
+    const w = Math.min((innerWidth * 0.96) / lay.S, 470) - 3;
+    return Math.floor((id === 'players' ? w : w * 1.25) / 2.25) - 20;
   };
   const hex = (c, k = 1) => '#' + c.split(' ').map((x) => Math.round(parseInt(x, 16) * k).toString(16).padStart(2, '0')).join('');
   const teamName = (t) => TEAMS.find(([v]) => v === t)?.[1] || 'Auto';
@@ -125,7 +133,7 @@ export function localScreens(app, S, iwadGames, X) {
         { type: 'choice', label: 'Game', options: games.map((x) => [x.key, x.label]), get: () => game.key,
           set: (v) => { const ng = games.find((x) => x.key === v); set({ game: v, map: ng.maps[0], mode: ng.deathmatch ? 'dm' : settings.local.mode }); } },
         ...mc.rows(L, set, game),
-        { type: 'dropdown', label: 'Map', options: gm.maps.map((m) => [m, m]), get: () => (gm.maps.includes(L.map) ? L.map : gm.maps[0]), set: (v) => set({ map: v }) },
+        { type: 'dropdown', label: 'Map', options: mc.mapOptions(L, game), get: () => (gm.maps.includes(L.map) ? L.map : gm.maps[0]), set: (v) => set({ map: v }) },
         { type: 'choice', label: 'Mode', options: LOCAL_MODES.map((m) => [m, MODE_LABEL[m]]), get: () => settings.local.mode, set: (v) => set({ mode: v }) },
         { type: 'choice', label: 'Skill', options: SKILLS.map((sk, i) => [i, sk[family]]), get: () => settings.local.skill, set: (v) => set({ skill: v }) },
         { type: 'toggle', label: 'Monsters', get: () => settings.local.monsters, set: (v) => set({ monsters: v }) },
@@ -152,17 +160,19 @@ export function localScreens(app, S, iwadGames, X) {
           const problem = localProblem(settings.local);
           if (problem) return app.menu.push({ title: 'Local Multiplayer', items: [P(problem, { center: true })] });
           // (the mod's files, downloaded first if need be, in Singleplayer's order; its own config for player 1)
-          mc.prepare(settings.local, game, ({ files, prof }) => app.startLocal({ ...localStart(settings.local, mc.withMaps(settings.local, game)), game: { ...game, files }, profile: prof.profile || null }));
+          // (the shareware with a mod: Freedoom: Phase 1 with doom1.wad over it, modchoice.js)
+          mc.prepare(settings.local, game, ({ files, prof, game: g }) => app.startLocal({ ...localStart(settings.local, mc.withMaps(settings.local, g)), game: { ...g, files }, profile: prof.profile || null }));
         } },
         { type: 'action', label: 'Back', run: () => app.menu.pop() },
       ];
       const big = mc.current(L, game) && BIG_MODS.has(mc.current(L, game).id);
       if (big && L.players > 2) players.push(P(`${L.players} players with a big mod need a fast computer.`, { color: 'gray' }));
       else if (L.players === 4) players.push(P('4 players need a fast computer.', { color: 'gray' }));
+      const lay = layoutOf();
       return [
-        { id: 'players', items: players },
+        { id: 'players', inner: innerOf(lay, 'players'), items: players },
         { id: 'buttons', row: true, items: buttons },
-        { id: 'settings', title: 'Game', items: game_ },
+        { id: 'settings', title: 'Game', inner: innerOf(lay, 'settings'), items: game_ },
       ];
     },
   });

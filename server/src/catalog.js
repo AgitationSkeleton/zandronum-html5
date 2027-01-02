@@ -14,9 +14,10 @@ import mods from '../../src/mods/mods.json';
 const CATALOG = new Map([...mods.mods, mods.limewar || {}, mods.deathmatch || {}]
   .flatMap((m) => [...(m.files || []), ...(m.versions || []).flatMap((v) => v.files), ...(m.extras || []).flatMap((x) => x.files)])
   .map((f) => [f.name.toLowerCase(), f]));
-// the page's own files (wads/) and the engine's built-in ones
+// the page's own files (wads/) and the engine's built-in ones (doom1.wad: loaded over Freedoom: Phase 1
+// when the shareware is played with a mod, src/shell/modchoice.js)
 const BUNDLED = new Map([
-  ['limewar_zandro_v1.wad', null], ['limewar_extras_v2.pk3', '09ddbaf77da1f4dd54e74dd93d2ee97a'],
+  ['limewar_zandro_v1.wad', null], ['limewar_extras_v2.pk3', '09ddbaf77da1f4dd54e74dd93d2ee97a'], ['doom1.wad', 'f0cefca49926d00903cf57551d901abe'],
   ['skulltag_actors.pk3', 'af1e54fafe0e5ae7f71d7001f2ace95d'],
 ]);
 const BUNDLED_IWADS = new Set(['doom1.wad', 'freedoom1.wad', 'freedoom2.wad', 'freedm.wad']);
@@ -49,10 +50,11 @@ const text = (v, n) => (typeof v === 'string' ? v.replace(TEXT_RE, '').replace(/
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : undefined);
 const pick = (v, d) => (v === undefined ? d : v);
 
-/** A mod's own levels for a mode (mods.json 'maps'), never a TITLEMAP; null: the game's. */
+/** A mod's own levels for a mode (mods.json 'maps'), never a TITLEMAP; null: the game's. In deathmatch
+ *  modes its deathmatch set when it has one (Brutal Doom 64's), else its campaign (the PSX Doom TC's). */
 function modMaps(m, mode) {
   if (!m?.maps) return null;
-  return ((isDm(mode) ? m.maps.deathmatch : m.maps.campaign) || []).filter((x) => !/^TITLEMAP$/i.test(x));
+  return ((isDm(mode) && m.maps.deathmatch ? m.maps.deathmatch : m.maps.campaign) || []).filter((x) => !/^TITLEMAP$/i.test(x));
 }
 
 /**
