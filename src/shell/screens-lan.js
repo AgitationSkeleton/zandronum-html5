@@ -20,7 +20,7 @@ import { SKILLS } from './catalog.js';
 import { library } from '../wads/library.js';
 import { mods } from '../mods/mods.js';
 import { RELEASES } from '../offline/native.js';
-import { modChoice, BIG_MODS } from './modchoice.js';
+import { modChoice, BIG_MODS, playable } from './modchoice.js';
 
 const P = (text, extra = {}) => ({ type: 'para', text, ...extra });
 const H = (label) => ({ type: 'heading', label, left: true });
@@ -89,7 +89,7 @@ export function lanScreens(app, S, X) {
       const fits = iw.filter((g) => g.id !== 'doom1' && !['heretic', 'hexen'].includes(g.game) && g.format === fmt);
       const base = fits.find((g) => g.sha1 && g.game === (exmy ? 'doom' : 'doom2')) || fits.find((g) => g.id === (exmy ? 'freedoom1' : 'freedoom2')) || fits[0];
       if (!base) continue;
-      const maps = e.maps?.length ? [...e.maps].sort() : localGames([base])[0].maps;
+      const maps = e.maps?.length ? playable([...e.maps].sort()) : localGames([base])[0].maps;      // (never a TITLEMAP)
       out.push({ key: 'own:' + e.sha1, label: e.title.slice(0, 28), g: base, files: [{ sha1: e.sha1, name: e.name }], maps, own: true, deathmatch: false });
     }
     return out;
@@ -109,6 +109,7 @@ export function lanScreens(app, S, X) {
       page: true,
       items: () => {
         const L = settings.lan, { games, game, base } = current();
+        const gm = mc.withMaps(L, game);      // (the levels offered: a mod's own, in deathmatch only its deathmatch ones)
         const family = app.theme()?.name === 'doom' ? 'doom' : 'freedoom';
         const items = [
           { type: 'text', label: 'Room name', max: 24, get: () => L.name || `${settings.playerName}'s game`, set: (v) => set({ name: String(v).trim() }) },
@@ -118,7 +119,7 @@ export function lanScreens(app, S, X) {
           { type: 'dropdown', label: 'Game', options: games.map((x) => [x.key, x.label]), get: () => game.key,
             set: (v) => { const ng = games.find((x) => x.key === v); set({ game: v, map: ng.maps[0], ...(ng.deathmatch ? { mode: 'dm' } : {}) }); } },
           ...mc.rows(L, set, game),
-          { type: 'dropdown', label: 'Map', options: game.maps.map((m) => [m, m]), get: () => (game.maps.includes(L.map) ? L.map : game.maps[0]), set: (v) => set({ map: v }) },
+          { type: 'dropdown', label: 'Map', options: gm.maps.map((m) => [m, m]), get: () => (gm.maps.includes(L.map) ? L.map : gm.maps[0]), set: (v) => set({ map: v }) },
           { type: 'choice', label: 'Mode', options: LOCAL_MODES.map((m) => [m, MODE_LABEL[m]]), get: () => settings.lan.mode, set: (v) => set({ mode: v }) },
           { type: 'choice', label: 'Skill', options: SKILLS.map((sk, i) => [i, sk[family]]), get: () => settings.lan.skill, set: (v) => set({ skill: v }) },
           { type: 'toggle', label: 'Monsters', get: () => settings.lan.monsters, set: (v) => set({ monsters: v }) },
@@ -151,7 +152,8 @@ export function lanScreens(app, S, X) {
   function prepare(then) {
     const { game } = current();
     const src = (f) => (f.engine ? { engine: f.engine } : f.file ? { bundled: f.file } : { sha1: f.sha1, name: f.name });
-    mc.prepare(settings.lan, game, ({ base, files, prof }) => then({ game, base, prof, files: files.map(src) }));
+    // (game.maps: the levels offered, a mod's own where it has them: the map is checked against them)
+    mc.prepare(settings.lan, game, ({ base, files, prof }) => then({ game: mc.withMaps(settings.lan, game), base, prof, files: files.map(src) }));
   }
 
   function host(kind, st) {

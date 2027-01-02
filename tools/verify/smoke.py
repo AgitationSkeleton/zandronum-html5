@@ -604,6 +604,33 @@ def run_glmatch(browser, a):
     return ok
 
 
+def run_glgamma(browser, a):
+    """Gamma, brightness and contrast under GL: desktop GL sets them as a hardware gamma ramp, which a
+    browser has not; the engine hands the ramp to the page, which filters the canvas with it
+    (engine.js setGamma). gamma 1.8 brightens the view about as much as under software; gamma 1
+    takes the filter off again."""
+    page = new_page(browser, viewport={'width': 800, 'height': 500})
+    page.goto(f'http://127.0.0.1:{PORT}/dev/engine.html?iwad=freedoom2.wad&persist=0&args=%2Bvid_renderer,1')
+    page.wait_for_function('window.__started === true', timeout=60000)
+    time.sleep(1.5)
+    page.evaluate("window.__engine.command('map MAP01')")
+    time.sleep(3)
+    def mean():
+        img = Image.open(io.BytesIO(page.locator('canvas').screenshot())).convert('L')
+        return sum(img.getdata()) / (img.width * img.height)
+    m0 = mean()
+    page.evaluate("window.__engine.command('gamma 1.8')")
+    time.sleep(1)
+    m1, f1 = mean(), page.evaluate("document.querySelector('canvas').style.filter")
+    page.evaluate("window.__engine.command('gamma 1')")
+    time.sleep(1)
+    m2, f2 = mean(), page.evaluate("document.querySelector('canvas').style.filter")
+    page.close()
+    ok = m1 > m0 * 1.6 and 'zhgamma' in f1 and abs(m2 - m0) < 2 and not f2
+    print(f"{'PASS' if ok else 'FAIL'} glgamma     mean {m0:.1f}, gamma 1.8 {m1:.1f} ({f1 or 'no filter'}), back to 1 {m2:.1f} ({f2 or 'no filter'})", flush=True)
+    return ok
+
+
 def run_glshaders(browser, a):
     """Under GL, mods' hardware shaders compile in WebGL (GLSL ES has no implicit int to
     float conversion; web/glsl_relax.cpp makes them compile) and big client-side vertex
@@ -929,6 +956,8 @@ def main():
             failed += not run_glcolor(browser, a)
         if not a.only or a.only == 'glmatch':
             failed += not run_glmatch(browser, a)
+        if not a.only or a.only == 'glgamma':
+            failed += not run_glgamma(browser, a)
         if not a.only or a.only == 'scroll':
             failed += not run_scroll(browser, a)
         if not a.only or a.only == 'attenuation':

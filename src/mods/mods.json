@@ -1,5 +1,5 @@
 {
-  "about": "The Recommended mods: never stored in this repository or on our server. The server passes each file through from its host (server/src/index.js, allow-listed by name); the page keeps it in the browser. 'size' and 'md5' are the file as servers expect it (Zandronum servers compare MD5s). 'play': 'modifier' offers the IWADs (the game's own episodes and skills), 'title' starts at the mod's own title menu; 'iwad' a file of the mod's own used as the IWAD; 'bases' the IWAD families it runs on; 'profile' its own config over the main one (src/engine/profiles.js: 'claim' the keys its KEYCONF defaultbinds, 'own' its CVARINFO cvars); 'versions' a choice of releases (the first the default), each with its own files and profile; 'classes' its player classes ([actor, the name its menu shows], KEYCONF addplayerclass order), asked before the game as Zandronum's New Game menu does; 'engineFiles' Zandronum's own files it needs loaded first (D4V: skulltag_actors.pk3, as its servers load it); 'noExtras' the deathmatch and LIMEWAR extras it rules out (Brutal Doom and D4V: the skins and LIMEWAR's Extras, which clash with their sprites); 'extras' optional add-ons (an extra's 'games' limits the games offered while it is on, 'episodes' [title, first map] replace the game's, 'disables' other extras it cannot go with) played with it (a switch, downloaded when first used); 'bareIwad': Freedoom without its DEHACKED under it (its texts would rename the mod's levels); 'keepIwad' sprites of a Freedoom IWAD's that win over the mod's (the PSX TC's and LIMEWAR Extras' three super shotgun frames clash with Freedoom's others; on the player's own Doom II they stay); 'games' the only games it is offered on (catalog ids or a player's own IWAD's game; with one, no choice). 'limewar': LIMEWAR's own optional add-ons (the page ships LIMEWAR and its extras: 'bundled'); 'deathmatch': optional add-ons for the deathmatch games (LIMEWAR, FreeDM). 'touch' the mod's own touch buttons (src/input/modtouch.js: [{ action, label, short (on the button), on }], 'on' shown without setup; its other KEYCONF actions are offered too, hidden; D4V adds no actions of its own).",
+  "about": "The Recommended mods: never stored in this repository or on our server. The server passes each file through from its host (server/src/index.js, allow-listed by name); the page keeps it in the browser. 'size' and 'md5' are the file as servers expect it (Zandronum servers compare MD5s). 'play': 'modifier' offers the IWADs (the game's own episodes and skills), 'title' starts at the mod's own title menu; 'iwad' a file of the mod's own used as the IWAD; 'bases' the IWAD families it runs on; 'profile' its own config over the main one (src/engine/profiles.js: 'claim' the keys its KEYCONF defaultbinds, 'own' its CVARINFO cvars); 'versions' a choice of releases (the first the default), each with its own files and profile; 'classes' its player classes ([actor, the name its menu shows], KEYCONF addplayerclass order), asked before the game as Zandronum's New Game menu does; 'engineFiles' Zandronum's own files it needs loaded first (D4V: skulltag_actors.pk3, as its servers load it); 'noExtras' the deathmatch and LIMEWAR extras it rules out (Brutal Doom and D4V: the skins and LIMEWAR's Extras, which clash with their sprites); 'extras' optional add-ons (an extra's 'games' limits the games offered while it is on, 'episodes' [title, first map] replace the game's, 'disables' other extras it cannot go with) played with it (a switch, downloaded when first used); 'bareIwad': Freedoom without its DEHACKED under it (its texts would rename the mod's levels); 'keepIwad' sprites of a Freedoom IWAD's that win over the mod's (the PSX TC's and LIMEWAR Extras' three super shotgun frames clash with Freedoom's others; on the player's own Doom II they stay); 'maps' a mod's own levels, when they are not the game's MAP01-MAP32 ('campaign' for co-op and single player, 'deathmatch' the only ones offered in deathmatch modes; a TITLEMAP, intro or ending map is never listed); 'games' the only games it is offered on (catalog ids or a player's own IWAD's game; with one, no choice). 'limewar': LIMEWAR's own optional add-ons (the page ships LIMEWAR and its extras: 'bundled'); 'deathmatch': optional add-ons for the deathmatch games (LIMEWAR, FreeDM). 'touch' the mod's own touch buttons (src/input/modtouch.js: [{ action, label, short (on the button), on }], 'on' shown without setup; its other KEYCONF actions are offered too, hidden; D4V adds no actions of its own).",
   "mods": [
     {
       "id": "brutal",
@@ -437,6 +437,190 @@
         }
       ],
       "notes": "PlayStation Doom and Final Doom, with their lighting and music."
+    },
+    {
+      "id": "bd64",
+      "title": "Brutal Doom 64",
+      "author": "Sgt. Mark IV",
+      "version": "v2.5 or v2.0",
+      "play": "title",
+      "bases": [
+        "MAPxx"
+      ],
+      "games": [
+        "freedoom2",
+        "doom2"
+      ],
+      "bareIwad": true,
+      "maps": {
+        "campaign": [
+          "MAP01",
+          "MAP02",
+          "MAP03",
+          "MAP04",
+          "MAP05",
+          "MAP06",
+          "MAP07",
+          "MAP08",
+          "MAP09",
+          "MAP10",
+          "MAP11",
+          "MAP12",
+          "MAP13",
+          "MAP14",
+          "MAP15",
+          "MAP16",
+          "MAP17",
+          "MAP18",
+          "MAP19",
+          "MAP20",
+          "MAP21",
+          "MAP22",
+          "MAP23",
+          "MAP24",
+          "MAP25",
+          "MAP26",
+          "MAP27",
+          "MAP28",
+          "MAP29",
+          "MAP30",
+          "MAP31",
+          "MAP32"
+        ],
+        "deathmatch": [
+          "64DM1",
+          "64DM2",
+          "64DM3",
+          "64DM4",
+          "64DM5",
+          "64DM6",
+          "64DM7",
+          "64DM11",
+          "64DM25"
+        ]
+      },
+      "notes": "Doom 64's levels, monsters and weapons, the Brutal Doom way, with deathmatch maps.",
+      "versions": [
+        {
+          "id": "latest",
+          "title": "Latest",
+          "version": "v2.5 (unofficial update by swc132994)",
+          "files": [
+            {
+              "name": "bd64game_v2.5.pk3",
+              "size": 23239846,
+              "md5": "da01c96e019b010a0c4f6ebaf3fadbdd",
+              "source": "tspg"
+            },
+            {
+              "name": "bd64maps_v2.5.pk3",
+              "size": 74057332,
+              "md5": "371d8d0f53b197db6fdc24ef306aefb1",
+              "source": "tspg"
+            }
+          ],
+          "profile": {
+            "claim": [
+              "Q",
+              "R"
+            ],
+            "own": [
+              "bd_bloodamount",
+              "bd_lowgraphicsmode",
+              "zdoombrutalblood",
+              "zdoombrutaljanitor",
+              "isrunningzandronum",
+              "dynamicspawncvar",
+              "dynamicspawncvar2",
+              "dynamicspawncvar3"
+            ]
+          },
+          "classes": [
+            [
+              "64DoomPlayer",
+              "Classical"
+            ],
+            [
+              "Tactical64DoomPlayer",
+              "Tactical (Rifle)"
+            ],
+            [
+              "Tactical64DoomPlayer_P",
+              "Tactical (Pistol)"
+            ]
+          ],
+          "touch": [
+            {
+              "action": "kickem",
+              "label": "Kick",
+              "on": true
+            },
+            {
+              "action": "reloader",
+              "label": "Reload",
+              "on": true
+            }
+          ]
+        },
+        {
+          "id": "v2",
+          "title": "BD64 v2.0",
+          "version": "v2.0",
+          "files": [
+            {
+              "name": "bd64gamev2.pk3",
+              "size": 20999627,
+              "md5": "1cc3c0390aea1232206024803ae596ad",
+              "source": "tspg"
+            },
+            {
+              "name": "bd64mapsv2.pk3",
+              "size": 70485838,
+              "md5": "6d72f5ee485da0856341ce8d11f8cdc2",
+              "source": "tspg"
+            }
+          ],
+          "profile": {
+            "claim": [
+              "Q",
+              "R"
+            ],
+            "own": [
+              "bd_bloodamount",
+              "bd_lowgraphicsmode",
+              "zdoombrutalblood",
+              "zdoombrutaljanitor",
+              "isrunningzandronum"
+            ]
+          },
+          "classes": [
+            [
+              "64DoomPlayer",
+              "Classical"
+            ],
+            [
+              "Tactical64DoomPlayer",
+              "Tactical"
+            ]
+          ],
+          "touch": [
+            {
+              "action": "kickem",
+              "label": "Kick",
+              "on": true
+            },
+            {
+              "action": "reloader",
+              "label": "Reload",
+              "on": true
+            }
+          ]
+        }
+      ],
+      "noExtras": [
+        "skins",
+        "limewarextras"
+      ]
     },
     {
       "id": "mm8bdm",

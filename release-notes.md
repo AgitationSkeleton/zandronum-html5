@@ -1,5 +1,6 @@
 ### New
-- Local multiplayer (splitscreen) now has a Mod choice: Brutal Doom (with its version and Doom Metal music), Doom 4 Vanilla or the PSX Doom TC, downloaded first if needed. Each player gets the mod's own keys, as in Singleplayer.
+- Brutal Doom 64 in the Recommended mods, with its own keys and settings and a Version choice (the latest, or the first available). Its Deathmatch maps can be played with bots in Singleplayer, and in Local and LAN games; deathmatch offers only those.
 
 ### Fixes
-- Hosting a LAN or Bluetooth game with Brutal Doom now uses Brutal Doom's own keys for the host.
+- Brightness, gamma and contrast now work with the OpenGL renderer (they did nothing there before), so dark mods like the PSX Doom TC can be brightened as with the software renderer.
+- Title maps are never offered as a level to pick.

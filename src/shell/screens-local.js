@@ -113,6 +113,8 @@ export function localScreens(app, S, iwadGames, X) {
       const L = settings.local;
       const games = localGames(iwadGames());
       const game = games.find((x) => x.key === L.game) || games[0];
+      // (the levels offered: a mod's own, Brutal Doom 64's, in deathmatch only its deathmatch ones; never a TITLEMAP)
+      const gm = mc.withMaps(L, game);
       const family = app.theme()?.name === 'doom' ? 'doom' : 'freedoom';
       const players = [
         { type: 'choice', label: 'Players', options: [[2, '2'], [3, '3'], [4, '4']], get: () => settings.local.players, set: (v) => set({ players: v }) },
@@ -123,7 +125,7 @@ export function localScreens(app, S, iwadGames, X) {
         { type: 'choice', label: 'Game', options: games.map((x) => [x.key, x.label]), get: () => game.key,
           set: (v) => { const ng = games.find((x) => x.key === v); set({ game: v, map: ng.maps[0], mode: ng.deathmatch ? 'dm' : settings.local.mode }); } },
         ...mc.rows(L, set, game),
-        { type: 'dropdown', label: 'Map', options: game.maps.map((m) => [m, m]), get: () => (game.maps.includes(L.map) ? L.map : game.maps[0]), set: (v) => set({ map: v }) },
+        { type: 'dropdown', label: 'Map', options: gm.maps.map((m) => [m, m]), get: () => (gm.maps.includes(L.map) ? L.map : gm.maps[0]), set: (v) => set({ map: v }) },
         { type: 'choice', label: 'Mode', options: LOCAL_MODES.map((m) => [m, MODE_LABEL[m]]), get: () => settings.local.mode, set: (v) => set({ mode: v }) },
         { type: 'choice', label: 'Skill', options: SKILLS.map((sk, i) => [i, sk[family]]), get: () => settings.local.skill, set: (v) => set({ skill: v }) },
         { type: 'toggle', label: 'Monsters', get: () => settings.local.monsters, set: (v) => set({ monsters: v }) },
@@ -150,7 +152,7 @@ export function localScreens(app, S, iwadGames, X) {
           const problem = localProblem(settings.local);
           if (problem) return app.menu.push({ title: 'Local Multiplayer', items: [P(problem, { center: true })] });
           // (the mod's files, downloaded first if need be, in Singleplayer's order; its own config for player 1)
-          mc.prepare(settings.local, game, ({ files, prof }) => app.startLocal({ ...localStart(settings.local, game), game: { ...game, files }, profile: prof.profile || null }));
+          mc.prepare(settings.local, game, ({ files, prof }) => app.startLocal({ ...localStart(settings.local, mc.withMaps(settings.local, game)), game: { ...game, files }, profile: prof.profile || null }));
         } },
         { type: 'action', label: 'Back', run: () => app.menu.pop() },
       ];

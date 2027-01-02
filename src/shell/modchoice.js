@@ -7,12 +7,22 @@
 //   mc.modsFor(game)             the mods a game takes
 //   mc.current(L, game)          the chosen one (L.mod), or null
 //   mc.rows(L, set, game)        menu rows; set({ mod }) keeps the choice
+//   mc.withMaps(L, game)         the game with the levels offered: a mod's own (modMaps) or the game's
 //   mc.prepare(L, game, then)    then({ base, files: [{ engine } | { file } | { sha1, name }], prof })
 //                                prof: the mod's own config (profile, for its keys), as Singleplayer passes it
 
 export const DM_MODES = new Set(['dm', 'tdm', 'lms']);
 /** Mods heavy enough to warn about when a device runs several engines. */
-export const BIG_MODS = new Set(['brutal', 'd4v', 'psxtc']);
+export const BIG_MODS = new Set(['brutal', 'd4v', 'psxtc', 'bd64']);
+
+/** A level list without title maps: a TITLEMAP (the PSX Doom TC's, Brutal Doom 64's) is never a level to pick. */
+export const playable = (maps) => maps.filter((m) => !/^TITLEMAP$/i.test(m));
+/** A mod's own levels for a mode (mods.json 'maps'), or null when it plays the game's: in deathmatch
+ *  modes only its deathmatch levels (Brutal Doom 64's Deathmatch episode), else its campaign. */
+export function modMaps(m, mode) {
+  if (!m?.maps) return null;
+  return playable((DM_MODES.has(mode) ? m.maps.deathmatch : m.maps.campaign) || []);
+}
 
 export function modChoice(X) {
   // Brutal Doom and D4V over anything but the shareware; the PSX Doom TC over Freedoom: Phase 2 or
@@ -20,6 +30,7 @@ export function modChoice(X) {
   const modsFor = (game) => (game.g.id === 'doom1' ? [] : X.modList().filter((m) => m.play === 'modifier'
     || (m.play === 'title' && !m.iwad && game.key !== 'limewar' && !game.own && (m.games || []).includes(game.g.game || game.g.id))));
   const current = (L, game) => modsFor(game).find((m) => m.id === L.mod) || null;
+  const withMaps = (L, game) => ({ ...game, maps: modMaps(current(L, game), L.mode) || playable(game.maps) });
 
   const rows = (L, set, game) => {
     const base = current(L, game);
@@ -47,5 +58,5 @@ export function modChoice(X) {
     return p.have(() => p.withExtras((f) => finish(f.engine, f.mod, f.extras, p.prof)));
   };
 
-  return { modsFor, current, rows, prepare };
+  return { modsFor, current, withMaps, rows, prepare };
 }

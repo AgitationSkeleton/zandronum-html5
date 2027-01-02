@@ -12,6 +12,7 @@ import { localScreens, localAvailable } from './screens-local.js';
 import { lanScreens } from './screens-lan.js';
 import { rendererFor } from '../engine/gpu.js';
 import { downloadNotes, refreshStorage } from './mobile.js';
+import { modMaps } from './modchoice.js';
 
 const P = (text, extra = {}) => ({ type: 'para', text, ...extra });
 const H = (label) => ({ type: 'heading', label, left: true });
@@ -286,7 +287,7 @@ export function screens(app) {
         return iwadGames().filter((g) => fits(g) && (!lv || lv.games.includes(g.game || g.id)))
           .map((g) => (lv ? { ...g, skirmish: false, episodes: lv.episodes.map(([title, map]) => ({ title, map })) } : g));
       };
-      if (bases().length === 1 && m.play === 'title' && !m.extras) return app.startGame(bases()[0], { files, title: true, bareIwad: !!m.bareIwad, keepIwad: m.keepIwad, ...prof });
+      if (bases().length === 1 && m.play === 'title' && !m.extras && !base.versions && !m.maps?.deathmatch) return app.startGame(bases()[0], { files, title: true, bareIwad: !!m.bareIwad, keepIwad: m.keepIwad, ...prof });
       return app.menu.push({
         title: m.title,
         items: () => [
@@ -297,6 +298,9 @@ export function screens(app) {
             run: () => have(() => withExtras((all) => (m.play === 'modifier' ? S.play(g, all, prof) : app.startGame(g, { files: all, title: true, bareIwad: !!m.bareIwad, keepIwad: m.keepIwad, ...prof })))) })),
           // (a modifier goes over LIMEWAR too)
           ...(m.play === 'modifier' && !levelsOn() ? [{ type: 'action', label: 'LIMEWAR  by Vio', run: () => have(() => withExtras((all) => S.limewar(all, prof))) }] : []),
+          // (a mod with deathmatch levels of its own, Brutal Doom 64's: a skirmish against bots on them)
+          ...(m.maps?.deathmatch?.length ? [GAP, H('Deathmatch with bots'), ...bases().map((g, _, all) => ({ type: 'action', label: all.length === 1 ? 'Deathmatch' : `Deathmatch: ${g.title}`,
+            run: () => have(() => withExtras((files) => S.modDeathmatch(g, files, m, prof))) }))] : []),
           // optional add-ons (Brutal Doom: the Doom Metal music), downloaded when first used
           ...(m.extras?.length ? [GAP, ...toggles()] : []),
         ],
@@ -305,6 +309,22 @@ export function screens(app) {
     if (base.versions || !mods.missing(m).length) return play();
     return ask(m, play);
   };
+  // A skirmish on a mod's own deathmatch levels (Brutal Doom 64's Deathmatch episode), never its
+  // campaign or title maps: the level, then Play against three bots, with the deathmatch extras
+  const dmMap = {};
+  S.modDeathmatch = (g, files, m, prof) => chooseClass(prof, (extra) => app.menu.push({
+    title: `${m.title} Deathmatch`,
+    items: () => {
+      const maps = modMaps(m, 'dm') || [];
+      const map = maps.includes(dmMap[m.id]) ? dmMap[m.id] : maps[0];
+      return [
+        { type: 'dropdown', label: 'Map', options: maps.map((x) => [x, x]), get: () => map, set: (v) => { dmMap[m.id] = v; app.menu.render(); } },
+        { type: 'action', label: 'Play', run: () => withOn(dmFor(extra), (more) => app.startGame(g, { files: [...files, ...more], map, bots: 3, skill: 2,
+          bareIwad: !!m.bareIwad, keepIwad: m.keepIwad, ...extra })) },
+        ...dmFor(extra).map(extraToggle),
+      ];
+    },
+  }));
   // Download a mod (or an extra) once, asked first with its size.
   const ask = (m, then) => {
     const size = mods.missing(m).reduce((n, f) => n + f.size, 0);

@@ -260,7 +260,9 @@ SDLGLFB::SDLGLFB (void *, int width, int height, int, int, bool fullscreen)
 {
 	m_Lock = 0;
 	UpdatePending = false;
-	m_supportsGamma = false;
+	// [zhtml5] gamma, brightness and contrast: no hardware ramp in a browser, so the page applies
+	// the table to the canvas instead (SetGammaTable; src/engine/engine.js setGamma)
+	m_supportsGamma = true;
 	Screen = I_WebGLInit () ? (void *)&WebGLContext : NULL;
 }
 
@@ -286,8 +288,15 @@ bool SDLGLFB::CanUpdate ()
 	return true;
 }
 
+// [zhtml5] the 3 x 256 ramp (red, green, blue; 0..65535) to the page, which filters the canvas
+// with it as a hardware gamma ramp would (identity: no filter)
+EM_JS (void, zh_gamma_table, (const unsigned short *tbl), {
+	if (Module['zhGamma']) Module['zhGamma'](HEAPU16.slice(tbl >> 1, (tbl >> 1) + 768));
+});
+
 void SDLGLFB::SetGammaTable(WORD *tbl)
 {
+	zh_gamma_table (tbl);
 }
 
 bool SDLGLFB::Lock(bool buffered)

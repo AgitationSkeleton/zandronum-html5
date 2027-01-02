@@ -251,6 +251,8 @@ export class Engine {
       onFrame: (w, h) => { eng.noteFrame(); o.onFrame?.(w, h); },
       // [net] the engine's UDP datagrams (engine/src/web/net_web.cpp), for src/net/online.js
       zhNetSend: (addr, bytes) => o.net?.send(addr, bytes),
+      // [gl] the GL renderer's gamma ramp (gamma, brightness, contrast): engine/src/sdl/sdlglvideo.cpp
+      zhGamma: (table) => eng.setGamma(table),
       onMouseWanted: (on) => {
         eng.wantsMouse = !!on;
         if (!on && document.pointerLockElement === canvas) document.exitPointerLock?.();
@@ -695,7 +697,53 @@ export class Engine {
       this.running = false;
     }
     this.detach();
+    this.setGamma(null);
     if (this.ownCanvas) this.canvas?.remove();
     this.canvas = null;
+  }
+
+  /**
+   * [gl] A gamma ramp on the canvas, as desktop GL sets one on the screen: table is 768 values
+   * (red, green, blue ramps, 0..65535). An SVG filter's per-channel lookup tables do exactly that;
+   * the identity ramp (the default settings) or null takes the filter off. (The software renderer
+   * applies gamma to its palette itself.)
+   */
+  setGamma(table) {
+    const c = this.canvas;
+    const identity = !table || Array.prototype.every.call(table, (v, i) => Math.abs((v >> 8) - (i & 255)) <= 1);
+    if (identity) {
+      if (c && c.style.filter.includes('zhgamma')) c.style.filter = '';
+      this.gammaSvg?.remove();
+      this.gammaSvg = null;
+      return;
+    }
+    if (!c) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    if (!this.gammaSvg) {
+      const id = 'zhgamma' + (Engine.gammaIds = (Engine.gammaIds || 0) + 1);
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('width', '0');
+      svg.setAttribute('height', '0');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.style.position = 'absolute';
+      const f = document.createElementNS(NS, 'filter');
+      f.id = id;
+      f.setAttribute('color-interpolation-filters', 'sRGB');     // (the ramp is in the screen's values)
+      const t = document.createElementNS(NS, 'feComponentTransfer');
+      for (const ch of ['R', 'G', 'B']) {
+        const fn = document.createElementNS(NS, 'feFunc' + ch);
+        fn.setAttribute('type', 'table');
+        t.append(fn);
+      }
+      f.append(t);
+      svg.append(f);
+      document.body.append(svg);
+      this.gammaSvg = svg;
+      this.gammaId = id;
+    }
+    this.gammaSvg.querySelectorAll('feComponentTransfer > *').forEach((fn, k) => {
+      fn.setAttribute('tableValues', Array.from(table.subarray(k * 256, k * 256 + 256), (v) => (v / 65535).toFixed(4)).join(' '));
+    });
+    c.style.filter = `url(#${this.gammaId})`;
   }
 }
