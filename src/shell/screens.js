@@ -10,6 +10,7 @@ import { mods } from '../mods/mods.js';
 import { onlineScreens } from './screens-online.js';
 import { localScreens, localAvailable } from './screens-local.js';
 import { lanScreens } from './screens-lan.js';
+import { roomScreens } from './lobby/rooms.js';
 import { rendererFor } from '../engine/gpu.js';
 import { downloadNotes, refreshStorage } from './mobile.js';
 import { modMaps } from './modchoice.js';
@@ -365,11 +366,12 @@ export function screens(app) {
 
   // (the server list and joining: screens-online.js)
   const online = onlineScreens(app);
+  // Online rooms first (lobby/rooms.js: Host a game, Find game, Join by code), then the server list;
   // LAN and Bluetooth games (screens-lan.js), then [split] Local multiplayer (screens-local.js, on
   // computers): at the end of the server list
   S.multiplayer = () => {
     const s = online.multiplayer(), list = s.items;
-    s.items = () => [...list(), GAP,
+    s.items = () => [...S.roomItems(), GAP, H('Servers'), ...list(), GAP,
       { type: 'action', label: 'LAN', run: () => app.menu.push(S.lan('lan')) },
       { type: 'action', label: 'Bluetooth', run: () => app.menu.push(S.lan('bt')) },
       ...(localAvailable() ? [{ type: 'action', label: 'Local multiplayer', run: () => app.menu.push(S.local()) }] : [])];
@@ -379,6 +381,7 @@ export function screens(app) {
   const X = { iwadGames, modList: () => modList, modParts, ask, extraToggle, withOn, lwFor, dmFor };
   localScreens(app, S, iwadGames, X);   // (X: Local multiplayer's Mod choice, modchoice.js)
   lanScreens(app, S, X);
+  roomScreens(app, S, X);      // (online rooms: the same games and mods as LAN hosting)
   S.server = online.server;
 
   // ---- WADs -------------------------------------------------------------------------------

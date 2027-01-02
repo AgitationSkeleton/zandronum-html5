@@ -1,6 +1,6 @@
 ### New
-- Brutal Doom 64 in the Recommended mods, with its own keys and settings and a Version choice (the latest, or the first available). Its Deathmatch maps can be played with bots in Singleplayer, and in Local and LAN games; deathmatch offers only those.
+- **Online rooms with room codes** (Multiplayer > Host a game, Find game, Join by code), on Zandronum's own netcode: host a game from your browser or app and share its code or invite link; up to 16 players. ShareDoom's lobby: players, chat, the game's settings (Zandronum's modes, limits, lives, teams, bots and rules), Ready and Start. Play the bundled games or a Recommended mod (the others download it first); join a game under way; public, password or invite-only rooms.
 
 ### Fixes
-- Brightness, gamma and contrast now work with the OpenGL renderer (they did nothing there before), so dark mods like the PSX Doom TC can be brightened as with the software renderer.
-- Title maps are never offered as a level to pick.
+- Brutal Doom 64 plays its own music on every level (its music file was missing, so levels kept the last track).
+- Switching a mod between its versions no longer downloads a file they share again.

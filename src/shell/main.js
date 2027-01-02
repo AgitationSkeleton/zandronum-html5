@@ -508,8 +508,9 @@ function addBots(eng, n) {
  * connect): iwad and files are where the bytes are ({ bundled } / { sha1, name } / { engine }), exactly
  * the server's files, nothing of the shell's own (no Doom 1 look, no generated WADs, no rules).
  */
-// link: a LAN or Bluetooth game's (screens-lan.js): { socket } the room's socket to the host's
-// server (lanroom.js gameSocket), instead of the relay or the app's UDP; no Reconnect.
+// link: a LAN or Bluetooth game's (screens-lan.js), or an online room's (lobby/rooms.js): { socket } the
+// room's socket to the host's server (lanroom.js / netroom.js gameSocket), instead of the relay or the
+// app's UDP; no Reconnect.
 app.startOnline = async (server, { iwad, files, password = '', seats = 1, viaRelay = false, link = null }) => {
   if (seats > 1 && !link) return startOnlineSeats(server, { iwad, files, password, seats });   // [split]
   const ticket = ++app.starting;
@@ -678,6 +679,8 @@ function backToTitle(error = null, { reconnect = false } = {}) {
   setState('title');
   app.menu.holdPads?.();             // (the button that quit the game does not pick a menu item)
   app.menu.reset(S.main());
+  // an online room's game (lobby/rooms.js): back to the room's lobby, which shows what happened
+  if (app.roomBack?.(error)) { app.applyTheme(); return; }
   if (error) {
     // [mobile] after a drop: Reconnect joins the same server again (its password kept)
     const again = reconnect && app.lastOnline;
@@ -698,6 +701,7 @@ async function boot() {
   app.menu.fit();
   await app.applyTheme();
   app.menu.reset(S.main());
+  S.inviteFromUrl?.();        // an online room's invite link (?join=CODE)
   document.body.classList.add('ready');
   // [mobile] the installed web app (sw.js: the published site only) and its "new version" notice
   initOffline().keepWads?.();

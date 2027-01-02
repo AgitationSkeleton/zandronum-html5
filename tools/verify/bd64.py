@@ -1,6 +1,6 @@
 """Brutal Doom 64 (a Recommended mod, mods.json 'bd64'), headless: downloaded through a stand-in of our
 server's /mods/ route (work/mods-cache: bd64game_v2.5.pk3, bd64maps_v2.5.pk3, bd64gamev2.pk3,
-bd64mapsv2.pk3; fill it through a local `wrangler dev` of server/ as mods.py says; skipped if absent).
+bd64mapsv2.pk3, bd64musicv2.pk3; fill it through a local `wrangler dev` of server/ as mods.py says; skipped if absent).
 
     "C:/Program Files/Python313/python.exe" tools/verify/bd64.py
 
@@ -21,7 +21,7 @@ from splitscreen import Quiet, FAKEPADS, ROOT  # noqa: E402
 PORT = int(os.environ.get('ZANDRONUM_BD64_PORT', '8996'))
 MODS_PORT = int(os.environ.get('ZANDRONUM_BD64_MODS_PORT', '9036'))
 MODS = os.environ.get('ZANDRONUM_MODS', os.path.join(ROOT, 'work', 'mods-cache'))
-LATEST = ['bd64game_v2.5.pk3', 'bd64maps_v2.5.pk3']
+LATEST = ['bd64game_v2.5.pk3', 'bd64maps_v2.5.pk3', 'bd64musicv2.pk3']   # (the campaign's music is its own file)
 FIRST = ['bd64gamev2.pk3', 'bd64mapsv2.pk3']
 fails = []
 asked = []
@@ -136,6 +136,16 @@ def main():
             check('its own config (profile bd64)', r.get('profile') and 'bd64' in r['profile'], r.get('profile'))
             q = page.evaluate(BIND, 'q') if r.get('log') else ''
             check('its own binds (Q kicks)', 'kickem' in q, q)
+            # the campaign's levels play their own music (bd64musicv2.pk3: MAPWD01-32, N64INTER),
+            # not the title's carried on
+            if r.get('log'):
+                n0 = page.evaluate('__shell.engine.log.length')
+                page.evaluate("__shell.engine.command('map MAP01')")
+                time.sleep(6)
+                after = page.evaluate(f'__shell.engine.log.slice({n0})')
+                info = page.evaluate("(() => { const m = __shell.engine.mod; return m.UTF8ToString(m._zhtml5_music_info()); })()")
+                miss = [l for l in after if 'not found' in l.lower() and 'music' in l.lower()]
+                check('the campaign: MAP01 (Staging Area) plays its own music (MAPWD01, an MP3)', not miss and info.startswith('mp3'), (miss, info, [l for l in after if ' - ' in l][:2]))
             quit_()
 
             # the deathmatch skirmish: only the Deathmatch episode's levels, 64DM1 with three bots
@@ -216,7 +226,7 @@ def main():
                     ok = True
                     break
                 time.sleep(0.5)
-            check('Local multiplayer with Brutal Doom 64: both players come up', ok, page.evaluate('__shell.local && __shell.local.session && __shell.local.session.states'))
+            check('Local multiplayer with Brutal Doom 64: both players come up', ok, page.evaluate("[__shell.state, __shell.local && __shell.local.session && __shell.local.session.states, __shell.menu.items.map((i) => i.label || i.text).join(' | ').slice(0, 300)]"))
             if ok:
                 time.sleep(8)
                 srv = page.evaluate('__shell.local.session.server.log.slice()')

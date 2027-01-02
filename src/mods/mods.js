@@ -28,8 +28,12 @@ export const mods = {
     mods.list();
     return listP.then((j) => j.limewar?.extras || []);
   },
+  // (a Recommended mod's file, whichever mod or release fetched it: a file two releases share, Brutal
+  // Doom 64's music, is stored once under the last one's id, and the other release must still find it)
   entry(mod, f) {
-    return library.list().find((e) => e.mod === mod.id && e.name.toLowerCase() === f.name.toLowerCase() && e.size === f.size) || null;
+    const same = (e) => e.mod && e.name.toLowerCase() === f.name.toLowerCase() && e.size === f.size;
+    const list = library.list();
+    return list.find((e) => e.mod === mod.id && same(e)) || list.find(same) || null;
   },
   // (a file the page ships, bundled: never missing, loaded from wads/)
   missing(mod) { return mod.files.filter((f) => !f.bundled && !mods.entry(mod, f)); },

@@ -517,6 +517,12 @@
               "size": 74057332,
               "md5": "371d8d0f53b197db6fdc24ef306aefb1",
               "source": "tspg"
+            },
+            {
+              "name": "bd64musicv2.pk3",
+              "size": 125856833,
+              "md5": "bc5f54209e1869792580def22c5371f2",
+              "source": "tspg"
             }
           ],
           "profile": {
@@ -577,6 +583,12 @@
               "name": "bd64mapsv2.pk3",
               "size": 70485838,
               "md5": "6d72f5ee485da0856341ce8d11f8cdc2",
+              "source": "tspg"
+            },
+            {
+              "name": "bd64musicv2.pk3",
+              "size": 125856833,
+              "md5": "bc5f54209e1869792580def22c5371f2",
               "source": "tspg"
             }
           ],

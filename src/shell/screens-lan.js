@@ -7,25 +7,22 @@
 //
 // Files: the host names every file it loads (name, MD5, where it comes from). Joiners load the same
 // ones: bundled with the page, or a catalog mod fetched through our server as for a server's PWADs.
-// A file of the host's own is never sent: the joiner is told which one they need.
+// A file of the host's own is never sent: the joiner is told which one they need. The games, the files'
+// descriptions and a joiner's check of them are shared with online rooms (lobby/gamefiles.js).
 
 import { linkCaps, startHosting, stopHosting, hosting, scanRooms, linkFetch } from '../net/link.js';
 import { createRoom, joinRoom } from '../net/lanroom.js';
 import { SERVER_ADDR } from '../net/local.js';
-import { filesFor } from '../net/online.js';
-import { haveFor, catalogFiles, md5Of } from './screens-online.js';
-import { localGames, localStart, localAvailable, MODE_LABEL } from './screens-local.js';
+import { localStart, localAvailable, MODE_LABEL } from './screens-local.js';
 import { settings, update, LOCAL_MODES } from './settings.js';
 import { SKILLS } from './catalog.js';
-import { library } from '../wads/library.js';
-import { mods } from '../mods/mods.js';
 import { RELEASES } from '../offline/native.js';
-import { modChoice, BIG_MODS, playable } from './modchoice.js';
+import { modChoice, BIG_MODS } from './modchoice.js';
+import { hostGames, describeFiles, fileSources, fileCheck } from './lobby/gamefiles.js';
 
 const P = (text, extra = {}) => ({ type: 'para', text, ...extra });
 const H = (label) => ({ type: 'heading', label, left: true });
 const GAP = { type: 'gap' };
-const mb = (n) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`;
 const KIND_NAME = { lan: 'LAN', bt: 'Bluetooth' };
 
 let password = '';      // the host's room password (never saved)
@@ -81,19 +78,7 @@ export function lanScreens(app, S, X) {
 
   // The games: Local multiplayer's (the IWADs, the player's own IWADs, LIMEWAR) and the player's own
   // PWADs and PK3s, each on the IWAD it fits (their own Doom or Doom II first, else Freedoom).
-  const lanGames = () => {
-    const iw = X.iwadGames();
-    const out = localGames(iw);
-    for (const e of library.list().filter((x) => !x.mod && !x.wotd && (x.kind === 'pwad' || x.kind === 'pk3'))) {
-      const exmy = e.maps?.some((m) => m.startsWith('E')), fmt = exmy ? 'ExMy' : 'MAPxx';
-      const fits = iw.filter((g) => g.id !== 'doom1' && !['heretic', 'hexen'].includes(g.game) && g.format === fmt);
-      const base = fits.find((g) => g.sha1 && g.game === (exmy ? 'doom' : 'doom2')) || fits.find((g) => g.id === (exmy ? 'freedoom1' : 'freedoom2')) || fits[0];
-      if (!base) continue;
-      const maps = e.maps?.length ? playable([...e.maps].sort()) : localGames([base])[0].maps;      // (never a TITLEMAP)
-      out.push({ key: 'own:' + e.sha1, label: e.title.slice(0, 28), g: base, files: [{ sha1: e.sha1, name: e.name }], maps, own: true, deathmatch: false });
-    }
-    return out;
-  };
+  const lanGames = () => hostGames(X);
   // The Recommended mods a game takes, and their rows and files (modchoice.js, shared with Local multiplayer)
   const mc = modChoice(X);
   const current = () => {
@@ -151,9 +136,8 @@ export function lanScreens(app, S, X) {
   // then({ game, base, prof, files: [{ engine } | { bundled } | { sha1, name }] }).
   function prepare(then) {
     const { game } = current();
-    const src = (f) => (f.engine ? { engine: f.engine } : f.file ? { bundled: f.file } : { sha1: f.sha1, name: f.name });
     // (game.maps: the levels offered, a mod's own where it has them: the map is checked against them)
-    mc.prepare(settings.lan, game, ({ base, files, prof }) => then({ game: mc.withMaps(settings.lan, game), base, prof, files: files.map(src) }));
+    mc.prepare(settings.lan, game, ({ base, files, prof }) => then({ game: mc.withMaps(settings.lan, game), base, prof, files: fileSources(files) }));
   }
 
   function host(kind, st) {
@@ -161,18 +145,9 @@ export function lanScreens(app, S, X) {
       st.busy = true; st.status = ''; render();
       try {
         const L = settings.lan;
-        const catalog = await catalogFiles();
         const iwad = game.g.sha1 ? { sha1: game.g.sha1, name: game.g.file } : { bundled: game.g.file };
-        const describe = async (s) => {
-          const e = s.sha1 && library.entry(s.sha1);
-          return { name: s.engine || s.bundled || s.name, md5: await md5Of(s, catalog), s: s.sha1 ? (e?.mod ? 'c' : 'o') : 'b', ...(e?.mod ? { id: e.mod } : {}) };
-        };
         const map = game.maps.includes(L.map) ? L.map : game.maps[0];
-        const m = base && X.modParts(base, { levels: false }).m;
-        const advert = {
-          title: game.label.replace(/\s+by Vio$/, ''), mod: m ? [m.title, m.version].filter(Boolean).join(' ') : '',
-          iwad: { name: game.g.file, s: game.g.sha1 ? 'o' : 'b' }, pwads: await Promise.all(files.map(describe)), mode: L.mode, map,
-        };
+        const advert = await describeFiles(game, base, files, X, { mode: L.mode, map });
         const name = L.name || `${settings.playerName}'s game`;
         const rules = [...localStart({ ...settings.local, ...L, map, players: 1 }, game).rules, '+sv_hostname', name];
         let room = null;
@@ -269,21 +244,18 @@ export function lanScreens(app, S, X) {
 
   // A room: its game, the files the player has, a password if it has one, and Join.
   S.lanRoom = (r, kind, endScan) => {
-    const v = { info: null, files: null, catalog: [], have: [], error: '', password: '', busy: '' };
+    const v = { info: null, files: null, fc: null, error: '', password: '', busy: '' };
     const check = async () => {
       const res = await linkFetch(r.server + '/info');
       if (!res.ok) throw new Error('The game is gone.');
       v.info = await res.json();
       const g = v.info.game || {};
-      v.catalog = await catalogFiles();
-      v.have = await haveFor({ pwads: g.pwads || [] }, v.catalog);
-      v.files = filesFor({ iwad: g.iwad?.name, pwads: (g.pwads || []).map((p) => ({ name: p.name, md5: p.md5, s: p.s })) }, v.have);
+      v.fc = fileCheck({ iwad: g.iwad || {}, pwads: g.pwads || [] });
+      v.files = (await v.fc.check()).files;
       render();
     };
     check().catch((e) => { v.error = e.message || String(e); render(); });
-    const fetchable = (md5) => md5 && v.catalog.find((c) => c.md5 && c.md5.toLowerCase() === md5.toLowerCase());
-    const iwadFetch = () => (v.files && !v.files.iwad.match && v.info.game.iwad?.md5 ? fetchable(v.info.game.iwad.md5) : null);
-    const toFetch = () => (v.files ? [...v.files.pwads.filter((p) => !p.match && fetchable(p.md5)).map((p) => fetchable(p.md5)), ...(iwadFetch() ? [iwadFetch()] : [])] : []);
+    const toFetch = () => (v.fc ? v.fc.toFetch() : []);
     return {
       title: String(r.name || 'Game').slice(0, 24),
       page: true,
@@ -297,18 +269,9 @@ export function lanScreens(app, S, X) {
         if (v.error && !v.files) return [...items, P(v.error, { center: true, color: 'red' })];
         const f = v.files;
         if (!f) return [...items, P('Checking your files...', { center: true, color: 'gray' })];
-        const row = (label, value, valueColor) => ({ type: 'action', label, value, valueColor, disabled: true, run() {} });
-        const g = v.info.game;
-        items.push(H('Files'));
-        items.push(row(g.iwad.name, f.iwad.match ? 'Yours' : f.iwad.substitute ? f.iwad.substitute.name : iwadFetch() ? mb(iwadFetch().size) : 'Missing',
-          f.iwad.match ? null : f.iwad.substitute ? 'gray' : iwadFetch() ? 'gold' : 'red'));
-        for (const p of f.pwads) {
-          items.push(p.match ? row(p.name, p.match.builtin ? 'Built in' : p.match.src?.bundled ? 'Included' : 'Yours')
-            : fetchable(p.md5) ? row(p.name, mb(fetchable(p.md5).size), 'gold') : row(p.name, 'Missing', 'red'));
-        }
+        items.push(H('Files'), ...v.fc.rows());
         // (the host's own files never travel: the player must have the same one)
-        const need = f.pwads.filter((p) => !p.match && !fetchable(p.md5)).map((p) => p.name);
-        if (!f.iwad.match && !f.iwad.substitute && !iwadFetch()) need.unshift(g.iwad.name);
+        const need = v.fc.need();
         items.push(GAP);
         if (need.length) {
           items.push(P(`You need ${need.join(', ')}: the host's own file${need.length > 1 ? 's' : ''}. Add ${need.length > 1 ? 'them' : 'it'} in Settings > WADs.`, { center: true, color: 'red' }));
@@ -325,18 +288,10 @@ export function lanScreens(app, S, X) {
     async function join() {
       v.error = '';
       try {
-        for (const c of toFetch()) {
-          v.busy = `Downloading ${c.name}...`; render();
-          await mods.fetch({ id: c.owner.id, files: [c] }, (done, total) => {
-            const t = `Downloading ${c.name}: ${Math.floor((100 * done) / total)}%`;
-            if (t !== v.busy) { v.busy = t; render(); }
-          });
-        }
-        if (toFetch().length || v.files.pwads.some((p) => !p.match)) await check();
+        await v.fc.download((t) => { v.busy = t; render(); });
+        v.files = v.fc.files;
         v.busy = 'Joining...'; render();
-        const f = v.files;
-        const iwad = (f.iwad.match || f.iwad.substitute).src;
-        const files = f.pwads.map((p) => (p.match.builtin ? { engine: p.name } : p.match.src));
+        const { iwad, files } = v.fc.sources();
         let playing = false;
         const play = (conn) => {
           if (playing || lan?.conn !== conn) return;

@@ -5,6 +5,8 @@
 //
 //   GET /mods/<file name>     the file (Range requests pass through)
 //   GET /wads/wotd            today's Wad of the Day (soulsphere.org's daily SLIGE megawad, a zip: wotd.js)
+//   POST /rooms, GET /rooms/<CODE>[/ws]   online rooms: make one; its info; a member's WebSocket (room.js)
+//   GET /lobbies[?q=]         the room list (lobby.js)
 //   GET /health
 //
 // On the website's own domain (SITE_HOST, zandronum.viosarcade.xyz) it serves the website instead:
@@ -14,6 +16,11 @@ import mods from '../../src/mods/mods.json';
 import { json, cors, preflight, allowedOrigin } from './http.js';
 import { handleSite } from './site.js';
 import { wotdFile } from './wotd.js';
+import { handleRooms } from './room.js';
+import { handleLobbies } from './lobby.js';
+
+export { Room } from './room.js';
+export { Lobby } from './lobby.js';
 
 const HOSTS = { tspg: (name) => `https://allfearthesentinel.com/zandronum/download.php?file=${encodeURIComponent(name)}` };
 const FILES = new Map([...mods.mods, mods.limewar || {}, mods.deathmatch || {}].flatMap((m) => [...(m.files || []), ...(m.versions || []).flatMap((v) => v.files), ...(m.extras || []).flatMap((x) => x.files)])
@@ -60,6 +67,14 @@ export default {
     // the website's own domain: the site (site.js), nothing else
     if (env.SITE_HOST && url.hostname === env.SITE_HOST) return handleSite(request, env, url);
     if (request.method === 'OPTIONS') return preflight(env, request);
+    try {
+      if (url.pathname === '/rooms' || url.pathname.startsWith('/rooms/')) return await handleRooms(request, env, url);
+      if (url.pathname === '/lobbies') return await handleLobbies(request, env);
+    } catch (e) {
+      // (what went wrong stays in the server's own log: no internals in a reply)
+      console.error(e);
+      return json(env, request, { error: 'server' }, 500);
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') return json(env, request, { error: 'method' }, 405);
     if (url.pathname === '/health') return json(env, request, { ok: true });
     if (url.pathname === '/wads/wotd') return wotdFile(request, env);

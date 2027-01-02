@@ -1,11 +1,22 @@
 // Zandronum HTML5's server (a Cloudflare Worker): the Recommended mods passed through for the page
-// (zandronumserver.viosarcade.xyz), and the website at zandronum.viosarcade.xyz, proxied from the
+// (zandronumserver.viosarcade.xyz), the online rooms (a Room Durable Object each, and the Lobby: the
+// room list, one for everyone), and the website at zandronum.viosarcade.xyz, proxied from the
 // repository's GitHub Pages site (src/site.js). workers.dev stays on as well. See README.md.
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "zandronum-html5-server",
 	"main": "src/index.js",
 	"compatibility_date": "2026-09-01",
+	// online rooms (src/room.js) and their list (src/lobby.js)
+	"durable_objects": {
+		"bindings": [
+			{ "name": "ROOM", "class_name": "Room" },
+			{ "name": "LOBBY", "class_name": "Lobby" }
+		]
+	},
+	"migrations": [
+		{ "tag": "v1", "new_sqlite_classes": ["Room", "Lobby"] }
+	],
 	"vars": {
 		// Pages that may use the server: the site, the Android app (https://localhost), the desktop
 		// app (app://game) and local tests (:* any port).

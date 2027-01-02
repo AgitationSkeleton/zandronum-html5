@@ -185,6 +185,9 @@ body:not([data-state="title"]) #update-notice { display: none; }
 #menu .pslot .face canvas { max-width: 100%; max-height: 100%; }
 #menu .pslot .pinfo { display: grid; gap: calc(var(--s) * 2px); min-width: 0; }
 #menu .pslot .pname, #menu .pslot .ptags { display: flex; align-items: center; gap: calc(var(--s) * 4px); flex-wrap: wrap; }
+/* an online room's player: a thinner bar (up to 16 of them), no face */
+#menu .pslot.compact { min-height: calc(var(--s) * 20px); padding: calc(var(--s) * 2px) calc(var(--s) * 4px); }
+#menu .pslot.compact .pinfo { gap: calc(var(--s) * 1px); }
 #menu .pslot .pinfo canvas { filter: drop-shadow(calc(var(--s) * 1px) calc(var(--s) * 1px) 0 rgba(0, 0, 0, .85)); }
 
 #menu .chatlog { height: calc(var(--s) * 74px); overflow-y: auto; display: flex; flex-direction: column; gap: calc(var(--s) * 1px);
